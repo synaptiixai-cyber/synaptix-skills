@@ -1256,6 +1256,15 @@
       }
 
       function finalize() {
+        // 0. Auto-attach any registered part whose root ancestor was never added to assembly/scene
+        for (const p of parts) {
+          let root = p.group;
+          while (root && root.parent) root = root.parent;
+          if (root && root !== scene && root !== assembly) {
+            assembly.add(root);
+          }
+        }
+
         // 1. Center XZ and optionally rest assembly cleanly at y = 0
         assembly.updateMatrixWorld(true);
         const rawBox = new THREE.Box3().setFromObject(assembly);
