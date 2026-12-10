@@ -8,7 +8,7 @@
 ## Geometry Craftsmanship
 1. **Profiled Rotational Housings (`LatheGeometry`):**
    - Explicitly model outer shell, lip bevel/radius, mounting flanges, and inner cavity wall in the 2D `Vector2(radius, axialCoord)` profile so the housing has real wall thickness when sliced by the Cross-Section plane.
-   - Align thrust/drive axes deliberately using group rotation (e.g. `rotation.z = -Math.PI / 2` to align Lathe Y-axis along X).
+   - **Shared Local Axis Rule:** `LatheGeometry` and `CylinderGeometry` BOTH default to the **local Y-axis** in Three.js. Keep all concentric housings, shafts, compressor hubs, combustors, nozzles, and radial blade rings aligned along local Y, and apply a single rotation on the parent root group (e.g. `rotation.z = -Math.PI / 2` to orient the engine centerline along world X) — never add `rotation.x = Math.PI / 2` to inner `CylinderGeometry` hubs/casings inside an already-rotated assembly, or they will stick out perpendicular to the housing.
    - Use `side: THREE.DoubleSide` only on thin open shrouds or cutaway sections; prefer closed solid profiles.
 2. **Stage-Differentiated Radial Machinery (`InstancedMesh`):**
    - Never clone one identical rotor across all stages. Differentiate chord width, pitch angle, blade count, and hub-to-tip ratio between stages (e.g. wide swept fan blades vs dense short high-pressure compressor blades vs shrouded turbine blades).

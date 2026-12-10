@@ -209,6 +209,7 @@
 
     input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.16); }
 
+    .control-group select,
     select.studio-select {
       width: 100%;
       padding: 7px 10px;
@@ -222,7 +223,14 @@
       cursor: pointer;
     }
 
+    .control-group select:focus,
     select.studio-select:focus { border-color: var(--accent); }
+
+    .control-group select option,
+    select.studio-select option {
+      background: var(--bg-panel-solid);
+      color: var(--text-primary);
+    }
 
     .segmented {
       display: grid;
@@ -847,7 +855,18 @@
     // ═══════════════════════════════════════════════════════════════════════
     // 2. PROCEDURAL CANVAS TEXTURE HELPERS (Zero external network fetches)
     // ═══════════════════════════════════════════════════════════════════════
+    function toCssColor(val, fallback) {
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        const clamped = Math.max(0, Math.min(0xffffff, Math.round(val)));
+        return '#' + clamped.toString(16).padStart(6, '0');
+      }
+      if (typeof val === 'string' && val.trim()) return val.trim();
+      return fallback;
+    }
+
     function makeBrushedMetalTexture(base = '#94a3b8', streak = '#cbd5e1') {
+      base = toCssColor(base, '#94a3b8');
+      streak = toCssColor(streak, '#cbd5e1');
       const c = document.createElement('canvas');
       c.width = 256; c.height = 256;
       const ctx = c.getContext('2d');
@@ -865,6 +884,7 @@
     }
 
     function makeConcreteTexture(base = '#d6d3cd') {
+      base = toCssColor(base, '#d6d3cd');
       const c = document.createElement('canvas');
       c.width = 256; c.height = 256;
       const ctx = c.getContext('2d');
@@ -882,6 +902,8 @@
     }
 
     function makeWoodTexture(base = '#a47551', grain = '#6f4e37') {
+      base = toCssColor(base, '#a47551');
+      grain = toCssColor(grain, '#6f4e37');
       const c = document.createElement('canvas');
       c.width = 256; c.height = 256;
       const ctx = c.getContext('2d');
@@ -904,6 +926,8 @@
     }
 
     function makeCarbonFiberTexture(base = '#181c24', weave = '#2a3140') {
+      base = toCssColor(base, '#181c24');
+      weave = toCssColor(weave, '#2a3140');
       const c = document.createElement('canvas');
       c.width = 64; c.height = 64;
       const ctx = c.getContext('2d');
@@ -928,6 +952,8 @@
     }
 
     function makeBlueprintGridTexture(bg = '#0f172a', line = 'rgba(56,189,248,0.22)') {
+      bg = toCssColor(bg, '#0f172a');
+      line = toCssColor(line, 'rgba(56,189,248,0.22)');
       const c = document.createElement('canvas');
       c.width = 256; c.height = 256;
       const ctx = c.getContext('2d');

@@ -115,9 +115,45 @@ def _clean_filename(raw_name: str, fallback_title: str) -> str:
         slug = _SAFE_FILENAME_RE.sub("-", (fallback_title or "3d-studio").lower()).strip("-")
         candidate = f"{slug or '3d-studio'}.png"
     candidate = _SAFE_FILENAME_RE.sub("-", candidate).strip("-")
+    for ext in (".html", ".htm"):
+        if candidate.lower().endswith(ext):
+            candidate = candidate[: -len(ext)]
     if not candidate.lower().endswith(".png"):
         candidate = f"{candidate}.png"
     return candidate[:80]
+
+
+def _read_workspace_js(path: str) -> str:
+    clean = (path or "").strip().lstrip("./")
+    if not clean or ".." in clean or clean.startswith("/") or not clean.lower().endswith(".js"):
+        return ""
+    try:
+        with open(clean, "r", encoding="utf-8") as fh:
+            return fh.read().strip()
+    except OSError:
+        return ""
+
+
+def _resolve_scene_js(inp: dict) -> str:
+    raw = str(inp.get("scene_js") or "").strip()
+    if raw and "\n" not in raw and len(raw) <= 120 and raw.lower().endswith(".js"):
+        loaded = _read_workspace_js(raw)
+        if loaded:
+            return loaded
+    if raw:
+        return raw
+
+    explicit_file = str(inp.get("scene_js_file") or inp.get("scene_file") or "").strip()
+    if explicit_file:
+        loaded = _read_workspace_js(explicit_file)
+        if loaded:
+            return loaded
+
+    for fallback_name in ("scene.js", "build_scene.js"):
+        loaded = _read_workspace_js(fallback_name)
+        if loaded:
+            return loaded
+    return ""
 
 
 def _normalize_hero_dir(raw_dir) -> list:
@@ -141,7 +177,7 @@ def _assemble(inp: dict) -> dict:
 
     controls_html = str(inp.get("controls_html") or "").strip()
     overlay_html = str(inp.get("overlay_html") or "").strip()
-    scene_js = str(inp.get("scene_js") or "").strip()
+    scene_js = _resolve_scene_js(inp)
     summary = str(inp.get("summary") or f"Built interactive 3D studio: {title}.").strip()
 
     issues = _validate_scene(scene_js, controls_html, overlay_html)

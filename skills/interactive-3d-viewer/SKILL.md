@@ -60,8 +60,9 @@ This skill uses a **2-turn high-craft pipeline**:
   - `references/historical-artifacts.md` — archaeological/cultural/scientific reconstructions distinguishing observed vs interpretive geometry
   *(For hybrid subjects, load at most 2 subskills in parallel in Turn 1. You do NOT need to load `templates/viewer.html` — `scripts/assemble.py` reads and compiles it deterministically.)*
 
-- **Turn 2 — Construct & Assemble via `scripts/assemble.py`:**
-  Call `run_script(script_path="scripts/assemble.py", inputs={...})` supplying your scene metadata, `controls_html`, optional `overlay_html`, pure `scene_js` (`function buildScene(studio) { ... }`), and concise `summary`.
+- **Turn 2 — Construct & Assemble Directly via `scripts/assemble.py`:**
+  Call `run_script(script_path="scripts/assemble.py", inputs={...})` **directly** with your scene metadata, `controls_html`, optional `overlay_html`, pure `scene_js` (`function buildScene(studio) { ... }`), and concise `summary`.
+  Do **not** call `save_workspace_file` first and do **not** call `assemble.py` with empty `inputs` — pass all fields (`title`, `subtitle`, `eyebrow`, `theme`, `controls_html`, `scene_js`, `summary`) in a single `run_script` call so the skill completes in 2 turns. *(If you ever saved `scene.js` to the workspace, `assemble.py` will also auto-read `scene.js` when `inputs.scene_js` is omitted.)*
   `scripts/assemble.py` validates your code and compiles it cleanly into `templates/viewer.html`, returning the live interactive `html_app` immediately. If `assemble.py` reports any validation `issues`, fix them and re-call once.
 
 ---
