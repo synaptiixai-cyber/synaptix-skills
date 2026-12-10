@@ -101,7 +101,7 @@ Every geometric element must contribute to structural accuracy, functional credi
 Do not assume methods exist beyond what `templates/viewer.html` provides. Inside `function buildScene(studio) { ... }`, the exact verified API is:
 
 - `studio.THREE` — Full Three.js r168 namespace (`cdn.jsdelivr.net/npm/three@0.168.0`).
-- `studio.RoundedBoxGeometry` — Imported `RoundedBoxGeometry` constructor.
+- `studio.RoundedBoxGeometry` — Imported `RoundedBoxGeometry` constructor with signature `new studio.RoundedBoxGeometry(width, height, depth, segments, radius)` (integer `segments` e.g. `4` comes **before** bevel `radius` e.g. `0.06`).
 - `studio.assembly` — Root `THREE.Group`. Add **all** model sub-assemblies here (target ~`4–10` scene units across). After `buildScene(studio)` finishes, `studio.finalize()` automatically:
   1. Centers XZ and rests bottom at `y = 0` (when `ground_model: true`) or centers Y at origin (when `ground_model: false`).
   2. Wires `clippingPlanes` + `clipShadows = true` onto every mesh, line, and point cloud inside `studio.assembly` (leaving stage plinth & floor grid unsliced).

@@ -634,10 +634,13 @@
     /* Optional Custom Domain Overlay Slot (e.g. 2D slice inset, live telemetry badge) */
     #stage-overlay-slot {
       position: absolute;
-      left: 14px;
-      top: 14px;
+      inset: 14px;
       z-index: 3;
       pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: flex-start;
     }
 
     #stage-overlay-slot > * { pointer-events: auto; }

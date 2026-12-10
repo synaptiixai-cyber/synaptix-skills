@@ -207,9 +207,9 @@ def _assemble(inp: dict) -> dict:
     config_json = json.dumps(studio_config, indent=2).replace("<", "\\u003c")
 
     out = template
-    out = out.replace("{{STUDIO_TITLE}}", html.escape(title, quote=True))
-    out = out.replace("{{STUDIO_SUBTITLE}}", html.escape(subtitle, quote=True))
-    out = out.replace("{{STUDIO_EYEBROW}}", html.escape(eyebrow, quote=True))
+    out = out.replace("{{STUDIO_TITLE}}", html.escape(html.unescape(title), quote=True))
+    out = out.replace("{{STUDIO_SUBTITLE}}", html.escape(html.unescape(subtitle), quote=True))
+    out = out.replace("{{STUDIO_EYEBROW}}", html.escape(html.unescape(eyebrow), quote=True))
     out = out.replace("<!-- __DOMAIN_CONTROLS__ -->", controls_html)
     out = out.replace("<!-- __STAGE_OVERLAY__ -->", overlay_html)
 
