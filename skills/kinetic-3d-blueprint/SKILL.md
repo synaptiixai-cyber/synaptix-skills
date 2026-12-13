@@ -38,8 +38,8 @@ A Kinetic 3D Blueprint is a **technical engineering drawing brought to life**: l
 
 ## 2-Turn Synaptix Execution Workflow
 
-- **Turn 1 — Load the Mechanical Patterns Reference (Recommended for non-trivial machines):**
-  Call `load_subskill` on `references/mechanical-patterns.md` (and optionally `references/mechanism-api.md` if you need full field details) to get exact axis rules, ratchet/pawl/valve/slider-crank formulas, and framing pitfalls.
+- **Turn 1 — Load Reference Guides in Parallel (1 roundtrip):**
+  Call `load_subskill` on `references/mechanical-patterns.md` and `references/mechanism-api.md` **in parallel in Turn 1** (do not load them sequentially across two turns) to get exact axis rules, ratchet/pawl/valve/slider-crank formulas, and full `kit` helper signatures.
 - **Turn 2 — Compile Directly via `scripts/assemble.py`:**
   Call `run_script(script_path="scripts/assemble.py", inputs={"mechanism_js": "...", "summary": "..."})` **directly** in a single call.
   **NEVER call `save_workspace_file` for `.js` files** — `.js` is not a permitted scratchpad extension and calling it wastes an entire turn! Pass the full JavaScript string straight inside `inputs.mechanism_js`.
@@ -172,3 +172,5 @@ function createMechanism({ THREE, HUES, D2R, mod, clamp01, smooth, rng }) {
 - `title` *(optional)*: Page title override (auto-extracted from `meta.pageTitle` if omitted).
 - `default_layout` *(optional)*: `"auto"` (default: `figure` in inline chat, `sheet` in wide fullscreen) | `"figure"` | `"sheet"`.
 - `export_filename` *(optional)*: PNG filename for the snapshot button.
+
+**Pre-compile self-check:** Verify every `new THREE.Group()` sub-assembly (such as sensor/valve/clutch groups) is attached to `root` (or a parent attached to `root`) via `.add(...)`, and return just the formatted number from `gauge.readout` (since `gauge.unit` renders the unit label).

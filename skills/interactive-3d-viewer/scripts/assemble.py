@@ -95,6 +95,9 @@ _JS_GET_BY_ID_RE = re.compile(r"""\bgetElementById\s*\(\s*(['"])([^'"]+)\1\s*\)"
 _JS_ASSIGN_ID_RE = re.compile(
     r"""(?:\.id\s*=\s*|setAttribute\s*\(\s*['"]id['"]\s*,\s*)(['"])([^'"]+)\1"""
 )
+_GEO_ASSIGN_RE = re.compile(
+    r"""\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:studio\.)?geo\.(?:xCyl|yCyl|zCyl|roundedBox|lathe|sweep|arc|hull|gearGeometry|ratchetGeometry|pawlGeometry|springGeometry|spiralSpringGeometry)\s*\("""
+)
 
 
 def _strip_comments_and_check_balance(code: str) -> tuple:
@@ -358,6 +361,20 @@ def _validate_scene(scene_js: str, controls_html: str, overlay_html: str) -> lis
         issues.append(
             f"scene_js calls document.getElementById() for undeclared DOM ID(s): {', '.join(missing_ids)}. "
             "Declare matching id=\"...\" attributes inside controls_html or overlay_html."
+        )
+
+    # Catch BufferGeometry from studio.geo.* mistakenly treated as a THREE.Mesh (.position / .material / .rotation)
+    bad_geo_vars = []
+    for var_name in _GEO_ASSIGN_RE.findall(stripped_code):
+        if var_name in bad_geo_vars:
+            continue
+        if re.search(rf"\b{re.escape(var_name)}\.(?:position|rotation|scale|material)\b", stripped_code):
+            bad_geo_vars.append(var_name)
+    if bad_geo_vars:
+        issues.append(
+            f"`studio.geo.*` returns a THREE.BufferGeometry (NOT a THREE.Mesh), so `{', '.join(bad_geo_vars)}` "
+            "has no `.position`/`.rotation`/`.scale`/`.material`. Wrap it with "
+            "`const mesh = new THREE.Mesh(studio.geo.yCyl(...), mat);` first."
         )
 
     return issues

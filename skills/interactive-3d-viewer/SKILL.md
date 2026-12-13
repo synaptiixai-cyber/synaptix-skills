@@ -96,7 +96,7 @@ Do not assume methods exist beyond what `templates/viewer.html` provides. Inside
 
 - `studio.THREE` — Full Three.js r169 namespace (`three.module.min.js` via jsDelivr).
 - `studio.RoundedBoxGeometry` — Built-in zero-fetch `RoundedBoxGeometry(width, height, depth, segments, radius)` (integer `segments` e.g. `4` comes **before** bevel `radius` e.g. `0.06`).
-- `studio.geo` — Built-in procedural geometry kit:
+- `studio.geo` — Built-in procedural geometry kit (**IMPORTANT:** every geometry helper below returns a **`THREE.BufferGeometry`**, NOT a `THREE.Mesh` — always wrap in `new THREE.Mesh(studio.geo.yCyl(...), mat)` before setting `.position`/`.rotation`/`.material` or adding to a `THREE.Group`; only `instancer(...).done()` returns an `InstancedMesh`):
   - `xCyl(r, h, seg=28, open=false)`, `yCyl(r, h, seg=28, open=false)`, `zCyl(r, h, seg=28, open=false)`
   - `roundedBox(w, h, d, r=0.06, seg=4)`
   - `lathe(pts, seg=36)` — `pts` as `[[r, y], ...]`

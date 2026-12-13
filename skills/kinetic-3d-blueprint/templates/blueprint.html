@@ -436,18 +436,27 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       padding-bottom: 8px;
       border-bottom: 1px solid var(--rule);
     }
+    .topbar .toggles {
+      gap: 8px;
+      flex-wrap: nowrap;
+      flex-shrink: 0;
+    }
+    .topbar .tog { font-size: 11px; white-space: nowrap; }
+    .topbar .mode-btn { white-space: nowrap; padding: 3px 7px; font-size: 10px; }
     .fig-tag {
       display: flex;
       align-items: baseline;
-      gap: 10px;
+      gap: 8px;
       font: 400 10.5px/1 var(--mono);
       color: var(--ink-2);
       letter-spacing: 0.04em;
       min-width: 0;
+      flex: 1 1 auto;
+      overflow: hidden;
     }
     .fig-tag b {
       font: 500 10.5px/1 var(--mono);
@@ -573,8 +582,8 @@
     }
     .gauge-wrap { position: relative; margin: 0 auto; width: 100%; max-width: 170px; }
     .gauge { width: 100%; display: block; overflow: visible; }
-    .gauge-read { position: absolute; left: 0; right: 0; top: 73%; text-align: center; }
-    .gauge-read b { font: 500 20px/1 var(--mono); font-variant-numeric: tabular-nums; }
+    .gauge-read { position: absolute; left: 0; right: 0; top: 76%; text-align: center; }
+    .gauge-read b { font: 500 16.5px/1 var(--mono); font-variant-numeric: tabular-nums; }
     .gauge-read span {
       font: 400 9.5px/1 var(--mono);
       color: var(--ink-3);
@@ -1724,7 +1733,7 @@
               </section>
               <section class="block instr-panel">
                 <div class="block-head"><span class="ph-n">B</span><span>Instruments</span></div>
-                ${G ? `<div class="gauge-wrap"><svg class="gauge" id="gauge" viewBox="0 0 200 148"></svg><div class="gauge-read"><b id="gaugeVal"></b><span>${esc(G.unit || '')}</span></div></div>` : ''}
+                ${G ? `<div class="gauge-wrap"><svg class="gauge" id="gauge" viewBox="0 0 200 148"></svg><div class="gauge-read"><b id="gaugeVal"></b><span id="gaugeUnit">${esc(G.unit || '')}</span></div></div>` : ''}
                 <div class="ctrl">
                   <div class="ctrl-row"><label for="drive">${esc(D.inputLabel || 'Drive')}</label><span id="driveVal"></span></div>
                   <input type="range" id="drive" min="0" max="100">
@@ -2145,7 +2154,14 @@
         if (!needle || !G) return;
         const v = G.value(state);
         const gv = $('gaugeVal');
-        if (gv) gv.textContent = G.readout ? G.readout(v) : Math.round(v);
+        const gu = $('gaugeUnit');
+        const txt = String(G.readout ? G.readout(v) : Math.round(v));
+        if (gv) gv.textContent = txt;
+        if (gu) {
+          const u = String(G.unit || '').trim();
+          const alreadyHasUnit = !u || txt.toLowerCase().includes(u.toLowerCase()) || /[a-zA-Z%]/.test(txt);
+          gu.style.display = alreadyHasUnit ? 'none' : 'inline';
+        }
         needle.setAttribute('transform', `rotate(${A0 + (A1 - A0) * clamp01(v / G.max) + 90} 100 100)`);
       }
 

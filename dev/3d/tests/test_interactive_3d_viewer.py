@@ -352,6 +352,15 @@ def test_validation_catches_broken_js_missing_dom_ids_and_forbidden_apis():
     assert r6.get("status") == "error"
     assert any("THREE.GearGeometry" in i for i in r6["issues"])
 
+    # 7. studio.geo.* BufferGeometry mistakenly treated as a THREE.Mesh (.position / .material)
+    bad_geo_scene = GOLDEN_SCENE_JS.replace(
+        "const shaft = new THREE.Mesh(geo.xCyl(0.24, 3.1, 24), matTitanium);",
+        "const shaft = studio.geo.yCyl(0.24, 3.1); shaft.material = matTitanium; shaft.position.set(0, 1, 0);",
+    )
+    r7 = _run_assemble({**base, "scene_js": bad_geo_scene})
+    assert r7.get("status") == "error"
+    assert any("BufferGeometry" in i and "shaft" in i for i in r7["issues"])
+
 
 if __name__ == "__main__":
     test_compatibility_validator_and_pack_limits()

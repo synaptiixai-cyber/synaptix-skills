@@ -1042,11 +1042,12 @@
       envScene.add(room);
 
       const panels = [
-        { pos: [0, 10.5, 0], scale: [10, 0.2, 8], color: 0xffffff, em: 3.4 },
-        { pos: [9, 5, 6], scale: [0.2, 6, 7], color: 0xfff3e0, em: 2.8 },
-        { pos: [-9, 4.5, -5], scale: [0.2, 5.5, 8], color: 0xcbe8ff, em: 2.4 },
-        { pos: [0, 3, 10.5], scale: [8, 4, 0.2], color: 0xe2e8f0, em: 1.5 },
-        { pos: [0, 2, -10.5], scale: [10, 3.5, 0.2], color: 0x93c5fd, em: 1.8 },
+        { pos: [0, 10.5, 0], scale: [11, 0.2, 9], color: 0xffffff, em: 3.6 },
+        { pos: [9, 5, 6], scale: [0.2, 6.5, 7.5], color: 0xfff3e0, em: 3.0 },
+        { pos: [-9, 4.5, -5], scale: [0.2, 6, 8.5], color: 0xcbe8ff, em: 2.8 },
+        { pos: [0, 3, 10.5], scale: [9, 4.5, 0.2], color: 0xe2e8f0, em: 1.9 },
+        { pos: [0, 2, -10.5], scale: [10, 4, 0.2], color: 0x93c5fd, em: 2.2 },
+        { pos: [0, -1.5, 8], scale: [12, 1.2, 0.2], color: 0xbae6fd, em: 1.4 },
       ];
       for (const p of panels) {
         const m = new THREE.Mesh(
@@ -1082,12 +1083,12 @@
     const THEME_PRESETS = {
       obsidian: {
         bg: 0x0b101b, fog: 0x0b101b, fogDensity: 0.016,
-        ambient: 0xdbeafe, ambientInt: 0.42,
-        key: 0xfff7ed, keyInt: 2.25,
-        rim: 0x38bdf8, rimInt: 1.2,
-        fill: 0x6366f1, fillInt: 0.48,
+        ambient: 0xdbeafe, ambientInt: 0.52,
+        key: 0xfff7ed, keyInt: 2.35,
+        rim: 0x38bdf8, rimInt: 1.45,
+        fill: 0x6366f1, fillInt: 0.56,
         gridA: 0x334155, gridB: 0x172033,
-        plinth: 0x0f172a, envInt: 0.92,
+        plinth: 0x0f172a, envInt: 1.28,
       },
       archival: {
         bg: 0xf3efe8, fog: 0xf3efe8, fogDensity: 0.011,
@@ -2240,6 +2241,7 @@
         const minGap = 28;
         const leftItems = [];
         const rightItems = [];
+        const visibleItems = [];
 
         for (const p of parts) {
           if (!p.pinEl || !p.leaderEl || !p.dotEl) continue;
@@ -2264,9 +2266,27 @@
             p.dotEl.style.opacity = '0';
             continue;
           }
-          const item = { p, ax, ay, ly: Math.max(topMargin, Math.min(h - bottomMargin, ay)) };
-          if (ax < w * 0.5) leftItems.push(item);
-          else rightItems.push(item);
+          visibleItems.push({ p, ax, ay, ly: Math.max(topMargin, Math.min(h - bottomMargin, ay)) });
+        }
+
+        // Balance left/right columns cleanly even for concentric/coaxial assemblies
+        if (visibleItems.length) {
+          const xs = visibleItems.map(it => it.ax);
+          const xSpread = Math.max(...xs) - Math.min(...xs);
+          if (xSpread < 52) {
+            visibleItems.sort((a, b) => a.ay - b.ay);
+            visibleItems.forEach((it, idx) => {
+              if (idx % 2 === 0) leftItems.push(it);
+              else rightItems.push(it);
+            });
+          } else {
+            visibleItems.sort((a, b) => a.ax - b.ax);
+            const half = Math.ceil(visibleItems.length / 2);
+            for (let i = 0; i < visibleItems.length; i++) {
+              if (i < half) leftItems.push(visibleItems[i]);
+              else rightItems.push(visibleItems[i]);
+            }
+          }
         }
 
         function resolveColumn(items) {
