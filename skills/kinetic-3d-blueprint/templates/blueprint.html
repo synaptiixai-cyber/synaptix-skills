@@ -944,6 +944,7 @@
         accent: toon('#e5482f'),
         glass: toon('#8dbcf2', { transparent: true, opacity: 0.26, depthWrite: false, polygonOffset: false }),
       };
+      const presetMats = new Set(Object.values(M));
 
       const lineMat = new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: 0.85 });
       const ghostLine = new THREE.LineDashedMaterial({ color: INK, transparent: true, opacity: 0.45, dashSize: 0.09, gapSize: 0.07 });
@@ -968,7 +969,14 @@
 
       function part(geo, mat, { edges = 30, outline = true } = {}) {
         const g = new THREE.Group();
-        g.add(new THREE.Mesh(geo, mat));
+        // Auto-clone shared M.* presets so per-part mutations (partObj.material.color.set(...))
+        // work out of the box without bleeding onto unrelated parts, while custom cloned materials
+        // passed by the author stay live by reference.
+        const ownMat = !mat ? M.steel.clone() : (presetMats.has(mat) ? mat.clone() : mat);
+        const mesh = new THREE.Mesh(geo, ownMat);
+        g.add(mesh);
+        g.mesh = mesh;
+        g.material = ownMat;
         if (edges) g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, edges), lineMat));
         if (outline) g.add(new THREE.Mesh(geo, outlineMat));
         return g;
@@ -976,7 +984,11 @@
 
       function ghost(geo, threshold = 30) {
         const g = new THREE.Group();
-        g.add(new THREE.Mesh(geo, ghostFill));
+        const fillMat = ghostFill.clone();
+        const mesh = new THREE.Mesh(geo, fillMat);
+        g.add(mesh);
+        g.mesh = mesh;
+        g.material = fillMat;
         const l = new THREE.LineSegments(new THREE.EdgesGeometry(geo, threshold), ghostLine);
         l.computeLineDistances();
         g.add(l);

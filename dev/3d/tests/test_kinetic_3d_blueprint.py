@@ -111,6 +111,7 @@ def test_golden_seatbelt_compiles_cleanly():
     assert "<title>How a Seatbelt Retractor Locks</title>" in html_app
     assert "three@0.169.0/build/three.module.min.js" in html_app
     assert "ratchetGeometry" in html_app
+    assert "g.material = ownMat" in html_app
     assert "Seatbelt Retractor" in html_app
     assert "/* __MECHANISM_JS__ */" not in html_app
     assert "/* __BLUEPRINT_CONFIG__ */" not in html_app

@@ -58,7 +58,7 @@ This skill uses a **2-turn high-craft pipeline**:
 
 - **Turn 2 — Construct & Assemble Directly via `scripts/assemble.py`:**
   Call `run_script(script_path="scripts/assemble.py", inputs={...})` **directly** with your scene metadata, `controls_html`, optional `overlay_html`, pure `scene_js` (`function buildScene(studio) { ... }`), and concise `summary`.
-  Do **not** call `save_workspace_file` first and do **not** call `assemble.py` with empty `inputs` — pass all fields (`title`, `subtitle`, `eyebrow`, `theme`, `controls_html`, `scene_js`, `summary`) in a single `run_script` call so the skill completes in 2 turns.
+  **NEVER call `save_workspace_file` for `.js` files** (`.js` is rejected by the scratchpad and wastes a full turn) and do **not** call `assemble.py` with empty `inputs` — pass all fields (`title`, `subtitle`, `eyebrow`, `theme`, `controls_html`, `scene_js`, `summary`) directly in a single `run_script` call so the skill completes in 2 turns.
   `scripts/assemble.py` validates JS syntax/brace balance, DOM ID consistency (`controls_html`/`overlay_html` vs `getElementById`), and CSP safety, returning the live interactive `html_app` immediately. If `assemble.py` reports `issues`, fix all of them in one pass and re-call once.
 
 ---

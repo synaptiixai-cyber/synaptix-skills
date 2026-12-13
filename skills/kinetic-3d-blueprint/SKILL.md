@@ -41,7 +41,8 @@ A Kinetic 3D Blueprint is a **technical engineering drawing brought to life**: l
 - **Turn 1 — Load the Mechanical Patterns Reference (Recommended for non-trivial machines):**
   Call `load_subskill` on `references/mechanical-patterns.md` (and optionally `references/mechanism-api.md` if you need full field details) to get exact axis rules, ratchet/pawl/valve/slider-crank formulas, and framing pitfalls.
 - **Turn 2 — Compile Directly via `scripts/assemble.py`:**
-  Call `run_script(script_path="scripts/assemble.py", inputs={"mechanism_js": "...", "summary": "..."})` in a single call.
+  Call `run_script(script_path="scripts/assemble.py", inputs={"mechanism_js": "...", "summary": "..."})` **directly** in a single call.
+  **NEVER call `save_workspace_file` for `.js` files** — `.js` is not a permitted scratchpad extension and calling it wastes an entire turn! Pass the full JavaScript string straight inside `inputs.mechanism_js`.
   `assemble.py` runs JS lexical/brace validation + contract checks and compiles `templates/blueprint.html` into a ready-to-render `html_app`. If `assemble.py` reports any `issues`, fix every issue in one pass and re-run once.
 
 ---
