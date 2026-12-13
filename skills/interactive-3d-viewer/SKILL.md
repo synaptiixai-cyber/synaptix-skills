@@ -1,14 +1,18 @@
 ---
 name: interactive-3d-viewer
-version: 1.0.0
+version: 2.0.0
 description: >
-  Global Procedural 3D Craftsmanship skill powered by Three.js. Builds museum-grade,
-  physically coherent, dimensionally convincing, and interactively inspectable 3D WebGL
-  studios across mechanical engineering, aerospace, architecture, molecular/STEM science,
-  quantitative surfaces, industrial design, historical artifacts, and generative math —
-  with real-time PBR lighting, Explode View, Cross-Section Slice planes, part isolation,
-  clickable engineering specs, domain sliders, and PNG export. NOT for photorealistic
-  human portraits or static 2D charts.
+  Global Procedural 3D Rendering & Studio skill powered by Three.js (r169). Builds
+  museum-grade, physically coherent, PBR-lit interactive 3D models and teardowns across
+  industrial/consumer products, architecture & solar studies, molecular/STEM/anatomy
+  models, quantitative 3D surfaces, aerospace/mechanical assemblies, and historical
+  artifacts — with real-time studio IBL lighting, Staged Explode View, Shell-Only X-Ray
+  & Cross-Section Slice planes, 2-column anti-collision SVG leader-line callouts, part
+  isolation, clickable engineering specs, domain sliders, and PNG export.
+  Use for 3D rendering, product teardowns, architectural massing, molecules, data
+  surfaces, and inspectable PBR hardware studios.
+  NOT for "how does this mechanism work" cycle-driven animated engineering drawings
+  (use kinetic-3d-blueprint) or static 2D charts/cards (use synaptix-explainer).
 risk: none
 env_required: []
 tags:
@@ -16,31 +20,23 @@ tags:
   - threejs
   - webgl
   - procedural-3d
+  - pbr-rendering
   - visualization
-  - engineering
   - architecture
   - science
+  - product-design
 author: Synaptix
 ---
 
-# Procedural 3D Craftsmanship
-## Global Skill Specification — Three.js, Procedural Geometry & Interactive Scientific Visualization
+# Procedural 3D Craftsmanship (v2.0)
+## Global Skill Specification — Three.js PBR Rendering, Procedural Geometry & Interactive Studios
 
-### 1. Mission & Craftsmanship Standard
+### 1. Mission & Routing Boundary
 
-Create exceptional, technically credible, visually sophisticated 3D experiences using procedural construction techniques with Three.js (r168) as the primary rendering framework.
+Create exceptional, technically credible, visually sophisticated 3D renders using procedural construction with Three.js (r169) and zero external 3D asset downloads.
 
-Produce **museum-grade, studio-quality, physically coherent, dimensionally convincing, and interactively meaningful 3D scenes** with zero external 3D asset downloads.
-
-Applies across mechanical engineering, aerospace, automotive, robotics, architecture, urban massing, biology, chemistry, anatomy, mathematics, quantitative finance, physics, geospatial terrain, consumer products, historical artifact reconstructions, and mathematical simulations.
-
-Operate simultaneously as:
-1. Senior procedural 3D artist.
-2. Technical director and Three.js engineer.
-3. Industrial and architectural visualization specialist.
-4. Scientific visualization engineer.
-5. Interaction and experience designer.
-6. Performance and rendering optimization engineer.
+- **Use `interactive-3d-viewer`** when the user wants a **3D PBR studio render, exploded product teardown, architectural/solar model, molecular/anatomical specimen, quantitative 3D surface, historical reconstruction, or visually realistic hardware showcase**.
+- **Use `kinetic-3d-blueprint`** instead when the user asks **"how does X work" / "explain the mechanism / cycle"** for a moving mechanical/physical machine (seatbelt retractor, engine, pump, lock, gearbox, clutch, valve, escapement) where crisp ink-outlined cutaway engineering drawings, phase-by-phase scrubbable cycles, and live instruments tell the story better than dark PBR rendering.
 
 **Fundamental principle:** Build the subject as a coherent three-dimensional system, not as a collection of decorative primitives.
 
@@ -62,8 +58,8 @@ This skill uses a **2-turn high-craft pipeline**:
 
 - **Turn 2 — Construct & Assemble Directly via `scripts/assemble.py`:**
   Call `run_script(script_path="scripts/assemble.py", inputs={...})` **directly** with your scene metadata, `controls_html`, optional `overlay_html`, pure `scene_js` (`function buildScene(studio) { ... }`), and concise `summary`.
-  Do **not** call `save_workspace_file` first and do **not** call `assemble.py` with empty `inputs` — pass all fields (`title`, `subtitle`, `eyebrow`, `theme`, `controls_html`, `scene_js`, `summary`) in a single `run_script` call so the skill completes in 2 turns. *(If you ever saved `scene.js` to the workspace, `assemble.py` will also auto-read `scene.js` when `inputs.scene_js` is omitted.)*
-  `scripts/assemble.py` validates your code and compiles it cleanly into `templates/viewer.html`, returning the live interactive `html_app` immediately. If `assemble.py` reports any validation `issues`, fix them and re-call once.
+  Do **not** call `save_workspace_file` first and do **not** call `assemble.py` with empty `inputs` — pass all fields (`title`, `subtitle`, `eyebrow`, `theme`, `controls_html`, `scene_js`, `summary`) in a single `run_script` call so the skill completes in 2 turns.
+  `scripts/assemble.py` validates JS syntax/brace balance, DOM ID consistency (`controls_html`/`overlay_html` vs `getElementById`), and CSP safety, returning the live interactive `html_app` immediately. If `assemble.py` reports `issues`, fix all of them in one pass and re-call once.
 
 ---
 
@@ -71,47 +67,62 @@ This skill uses a **2-turn high-craft pipeline**:
 
 #### 3.1 Understand Before Constructing
 Before writing geometry, mentally decompose the subject into:
-- Primary silhouette, proportions, and scale.
-- Major structural assemblies (5–9 independently addressable `THREE.Group` sub-assemblies).
-- Secondary components, internal mechanisms, joints, flanges, openings, and interfaces.
+- Primary silhouette, proportions, and scale (~`4–10` scene units across).
+- **5–9** independently addressable `THREE.Group` sub-assemblies.
+- **Outer shells vs. inner assemblies:** mark outer casings/housings/panels with `shell: true` and assign `stage: 0` (shells), `stage: 1` (mid-assemblies), `stage: 2` (inner core) so Staged Explode, X-Ray Shell, and Shell-Only Cross-Section Slice reveal internals cleanly without slicing internal hardware in half.
 - Material classifications and functional surface contrast.
 - Elements deserving real-time animation, cross-section inspection, or parametric interaction.
 
-#### 3.2 Geometry Must Have Purpose
-Every geometric element must contribute to structural accuracy, functional credibility, visual recognition, material definition, spatial understanding, or educational/interactive value. Never rely on generic box/sphere primitives when a purpose-built profile, extrusion, curve, or parametric surface is warranted.
+#### 3.2 Procedural Technique Selection
 
-#### 3.3 Procedural Technique Selection
-
-| Construction Requirement | Preferred Three.js Technique |
+| Construction Requirement | Preferred Three.js / `studio.geo` Technique |
 | --- | --- |
-| Rotational forms & hollow cowlings | `LatheGeometry` (explicit outer + inner wall profiles) |
-| Extruded slabs, ribs, airfoils, brackets | `ExtrudeGeometry` (intentional bevels) |
-| Rounded enclosures & housings | `RoundedBoxGeometry` (provided via `studio.RoundedBoxGeometry`) |
-| Pipes, helices, cables, manifolds | `CatmullRomCurve3` + `TubeGeometry` |
-| Repeated identical parts (>= 12) | `InstancedMesh` (blades, bolts, louvers, mullions, bonds) |
+| Axis-aligned shafts, drums, bores | `studio.geo.xCyl(r, h)` / `yCyl(r, h)` / `zCyl(r, h)` (never guess cylinder rotations!) |
+| Rotational housings & hollow cowlings | `studio.geo.lathe([[r, y], ...], seg)` (explicit outer + inner wall profiles) |
+| Gears, ratchets, pawls, springs | `studio.geo.gearGeometry`, `ratchetGeometry`, `pawlGeometry`, `springGeometry`, `spiralSpringGeometry` |
+| Extruded ribs, plates, brackets | `studio.geo.hull([[x, y], ...], depth, bevel)` or `ExtrudeGeometry` |
+| Rounded enclosures & housings | `studio.geo.roundedBox(w, h, d, r, seg)` or `new studio.RoundedBoxGeometry(w, h, d, seg, r)` |
+| Pipes, cables, manifolds, arcs | `studio.geo.sweep([[x, y, z], ...], r)` or `studio.geo.arc(r, a0, a1, tubeR)` |
+| Repeated identical parts (>= 12) | `studio.geo.instancer(geo, mat, count)` (bolts, blades, louvers, mullions, bonds) |
 | Parametric / data / terrain surfaces | `BufferGeometry` vertex computation + `computeVertexNormals()` |
-| Wireframes, contours, trajectories | `LineSegments` / `Line` |
 | Volumetric flow / field particles | `Points` with per-vertex colors |
 | Articulated mechanisms | Nested `THREE.Group` hierarchies with explicit local pivots |
 
 ---
 
-### 4. Verified `studio` Framework API (Inspect & Obey Exactly)
+### 4. Verified `studio` Framework API (v2.0 — Obey Exactly)
 
 Do not assume methods exist beyond what `templates/viewer.html` provides. Inside `function buildScene(studio) { ... }`, the exact verified API is:
 
-- `studio.THREE` — Full Three.js r168 namespace (`cdn.jsdelivr.net/npm/three@0.168.0`).
-- `studio.RoundedBoxGeometry` — Imported `RoundedBoxGeometry` constructor with signature `new studio.RoundedBoxGeometry(width, height, depth, segments, radius)` (integer `segments` e.g. `4` comes **before** bevel `radius` e.g. `0.06`).
-- `studio.assembly` — Root `THREE.Group`. Add **all** model sub-assemblies here (target ~`4–10` scene units across). After `buildScene(studio)` finishes, `studio.finalize()` automatically:
-  1. Centers XZ and rests bottom at `y = 0` (when `ground_model: true`) or centers Y at origin (when `ground_model: false`).
-  2. Wires `clippingPlanes` + `clipShadows = true` onto every mesh, line, and point cloud inside `studio.assembly` (leaving stage plinth & floor grid unsliced).
-  3. Enables shadow casting/receiving, calibrates shadow frustum & slice bounds, and computes all 4 camera presets (`Iso`, `Front`, `Side`, `Top`).
-  4. Builds the Component Inspector sidebar, eye visibility toggles, **Isolate** mode, Raycaster hover/click highlighting, and projected 3D callout pins.
-- `studio.registerPart({ id, name, category, role, specs, group, explodeVec, labelAnchor })`
-  - Registers a major `THREE.Group` sub-assembly (register **5–9** meaningful assemblies).
+- `studio.THREE` — Full Three.js r169 namespace (`three.module.min.js` via jsDelivr).
+- `studio.RoundedBoxGeometry` — Built-in zero-fetch `RoundedBoxGeometry(width, height, depth, segments, radius)` (integer `segments` e.g. `4` comes **before** bevel `radius` e.g. `0.06`).
+- `studio.geo` — Built-in procedural geometry kit:
+  - `xCyl(r, h, seg=28, open=false)`, `yCyl(r, h, seg=28, open=false)`, `zCyl(r, h, seg=28, open=false)`
+  - `roundedBox(w, h, d, r=0.06, seg=4)`
+  - `lathe(pts, seg=36)` — `pts` as `[[r, y], ...]`
+  - `sweep(pts, r=0.05, seg=48, closed=false)` — `pts` as `[[x, y, z], ...]`
+  - `arc(r, a0, a1, tubeR=0.04, seg=32)`
+  - `hull(pts, depth=0.2, bevel=0.02)` — extruded 2D shape centered on Z
+  - `gearGeometry(teeth=18, outerR=1, rootR=0.82, depth=0.24, boreR=0.22)`
+  - `ratchetGeometry(teeth=16, outerR=1, rootR=0.78, depth=0.24, boreR=0.22, ccw=true)`
+  - `pawlGeometry(len=0.85, width=0.22, depth=0.18, hook=0.18)`
+  - `springGeometry(radius=0.28, length=1, turns=6, wireR=0.032)`
+  - `spiralSpringGeometry(rIn=0.16, rOut=0.85, turns=3.5, wireR=0.028)`
+  - `instancer(geo, mat, count)` — returns `{ mesh, set(i, pos, rot, scale, color), done() }`
+- `studio.rng(seed)` — Deterministic Mulberry32 PRNG (`0..1`) for reproducible surface/terrain/particle generation.
+- `studio.assembly` — Root `THREE.Group`. Add **all** model sub-assemblies here. `studio.finalize()` automatically:
+  1. Centers XZ and rests bottom at `y = 0` (`ground_model: true`) or centers Y at origin (`ground_model: false`).
+  2. Preserves single-part material references in place (only clones materials shared across >1 registered part), wires shell-aware `clippingPlanes` + shadows, calibrates shadow frustum, and builds all 4 camera presets (`Iso`, `Front`, `Side`, `Top`).
+  3. Builds the Component Inspector sidebar, visibility toggles, **Isolate** mode, Raycaster hover/click highlighting, and **2-column anti-collision SVG leader-line callouts**.
+- `studio.registerPart({ id, name, category, role, specs, group, explodeVec, stage, shell, labelAnchor })`
+  - Register **5–9** meaningful assemblies.
   - `specs`: `{ "Key": "Value" }` (2–4 authentic technical specs; never fabricate measured data).
-  - `explodeVec`: `new THREE.Vector3(dx, dy, dz)` along true axial, radial, or floor separation axes (non-mutating, reversible).
+  - `explodeVec`: `new THREE.Vector3(dx, dy, dz)` along true axial, radial, or floor separation axes.
+  - `stage`: optional integer (`0` outer shells, `1` mid-assemblies, `2` inner core; default `0`) for staggered peel-back explode with 50% overlap and gentle camera pullback.
+  - `shell`: optional boolean (default `false`). Mark outer housings/casings/enclosures `shell: true` to unlock **X-Ray Shell** and **Shells-only Cross-Section Slice** automatically!
   - `labelAnchor`: optional local `THREE.Vector3` (auto-derived from part bounding box if omitted).
+- `studio.setPartOpacity(partId, opacity)` — Safely updates opacity (`0..1`) on all meshes of a registered part (restores original opacity at `1`).
+- `studio.setShellXray(booleanOrOpacity)` — Toggles or sets opacity (`0..1`) on all `shell: true` parts (or all parts if none marked `shell: true`).
 - `studio.textures` — Local procedural `CanvasTexture` generators (zero external network fetches):
   - `studio.textures.brushedMetal(baseHex, streakHex)`
   - `studio.textures.carbonFiber(baseHex, weaveHex)`
@@ -119,7 +130,7 @@ Do not assume methods exist beyond what `templates/viewer.html` provides. Inside
   - `studio.textures.wood(baseHex, grainHex)`
   - `studio.textures.blueprintGrid(bgHex, lineRgba)`
 - `studio.setSunPosition(hour)` — Calibrated solar arc (`5.5–20.5` hours) updating directional sun azimuth, elevation, color temperature, and cast shadows.
-- `studio.disposeGroup(group)` — Recursively disposes geometries and materials inside a group before dynamically rebuilding parametric geometry (prevents WebGL memory leaks).
+- `studio.disposeGroup(group)` — Recursively disposes geometries and materials inside a group before dynamically rebuilding parametric geometry.
 - `studio.onUpdate((dt, elapsed) => { ... })` — Frame-rate-independent animation hook (`dt <= 0.05s`). Reuse pre-allocated vectors/matrices; avoid per-frame allocations.
 - `studio.onReset(() => { ... })` — Restores custom domain controls & parameters when the user clicks **Reset**.
 - `studio.selectPart(partId)`, `studio.setCameraPreset('iso'|'front'|'side'|'top')`
@@ -129,10 +140,10 @@ Do not assume methods exist beyond what `templates/viewer.html` provides. Inside
 
 ### 5. Material Science, Lighting & Composition
 
-- **Classify every surface before assigning materials** (`MeshStandardMaterial` / `MeshPhysicalMaterial` under automatic `RoomEnvironment` IBL + `ACESFilmicToneMapping`):
+- **Classify every surface before assigning materials** (`MeshStandardMaterial` / `MeshPhysicalMaterial` under built-in procedural softbox studio IBL + `ACESFilmicToneMapping`):
   - Metals (titanium, brushed aluminum, stainless steel): `metalness: 0.80–0.92`, `roughness: 0.20–0.38`, optional `studio.textures.brushedMetal()`.
   - Carbon fiber composite: `studio.textures.carbonFiber()`, `metalness: 0.25`, `roughness: 0.42`, `clearcoat: 0.4`.
-  - Architectural glass / acrylic: `MeshPhysicalMaterial` with `transparent: true, opacity: 0.28–0.42, roughness: 0.06, metalness: 0.05, clearcoat: 1.0`.
+  - Architectural glass / acrylic: `MeshPhysicalMaterial` with `transparent: true, opacity: 0.28–0.42, roughness: 0.06, metalness: 0.05, clearcoat: 1.0`. **NEVER use `transmission:`** (triggers multi-pass WebGL stalls; rejected by `assemble.py`).
   - Concrete / limestone / matte ceramic: `metalness: 0.0–0.05`, `roughness: 0.82–0.94`, `studio.textures.concrete()`.
   - Timber: `studio.textures.wood()`, `metalness: 0.0`, `roughness: 0.68–0.82`.
   - Biological / tissue / matte polymer: non-metallic (`metalness: 0.0`), soft roughness (`0.45–0.65`), subtle clearcoat where organic.
@@ -148,7 +159,7 @@ Do not assume methods exist beyond what `templates/viewer.html` provides. Inside
 
 ### 6. Interactive Controls & `assemble.py` Input Contract
 
-Built-in studio controls (already wired in `templates/viewer.html`): **Explode View (0–100%)**, **Cross-Section Slice (Off / X / Y / Z + offset)**, **Camera Presets (Iso / Front / Side / Top)**, **Labels / Wireframe / Turntable / Stage Grid toggles**, **Component Visibility + Isolate + Inspector Card**, **Reset**, and **Export PNG**.
+Built-in studio controls (already wired in `templates/viewer.html`): **Staged Explode View (0–100%)**, **Cross-Section Slice (Off / X / Y / Z + Shells/All scope + offset)**, **Camera Presets (Iso / Front / Side / Top)**, **Labels / X-Ray Shell / Wireframe / Turntable / Stage Grid toggles**, **Component Visibility + Isolate + Inspector Card**, **Reset**, and **Export PNG**.
 
 Always add **3–5 subject-specific live controls** in `controls_html` using the studio's native classes (and bind their DOM listeners inside `buildScene(studio)`):
 
@@ -174,12 +185,13 @@ For synchronized 2D cross-section insets or live numeric readouts (e.g., volatil
 
 1. **Never** substitute complexity for accuracy or arbitrary proportions for real structural relationships.
 2. **Never** introduce external asset-fetch dependencies (`fetch()`, `esm.sh`, remote `.glb`/`.hdr`/`.jpg` URLs, or ES `import` statements inside `scene_js`).
-3. **Never** fabricate measured scientific, financial, or historical data; clearly label illustrative models or interpretive reconstructions.
-4. **Never** create decorative, non-functional UI controls — every slider/selector must visibly drive scene state and restore cleanly inside `studio.onReset(...)`.
-5. **Always** instance repeated elements (`InstancedMesh`), reuse shared geometries/materials, reuse scratch vectors inside `onUpdate`, and call `studio.disposeGroup(...)` when dynamically regenerating meshes.
-6. **Always** verify internally before calling `scripts/assemble.py`:
-   - Silhouette, wall thickness, clearances, and zero unintended intersections or floating parts.
+3. **Never** use `transmission:` on `MeshPhysicalMaterial` (causes multi-pass WebGL stalls) and **never** call non-existent `THREE.GearGeometry` / `THREE.RoundedBoxGeometry` — use `studio.geo.*` and `studio.RoundedBoxGeometry`.
+4. **Never** fabricate measured scientific, financial, or historical data; clearly label illustrative models or interpretive reconstructions.
+5. **Never** create decorative, non-functional UI controls — every slider/selector must visibly drive scene state (use `studio.setPartOpacity` / `studio.setShellXray` for transparency controls) and restore cleanly inside `studio.onReset(...)`.
+6. **Always** instance repeated elements (`studio.geo.instancer` / `InstancedMesh`), reuse shared geometries/materials, reuse scratch vectors inside `onUpdate`, and call `studio.disposeGroup(...)` when dynamically regenerating meshes.
+7. **Always** verify internally before calling `scripts/assemble.py`:
+   - Silhouette, wall thickness, clearances, shared local axes (`xCyl`/`yCyl`/`zCyl`), and zero unintended intersections or floating parts.
    - Distinct, physically plausible PBR materials and legible lighting across all 4 presets.
-   - Clean, non-colliding `explodeVec` separation and reversible state.
-   - Zero undefined DOM IDs between `controls_html`/`overlay_html` and `scene_js`.
+   - Clean, non-colliding staged `explodeVec` (`stage: 0 / 1 / 2`) and `shell: true` tagging on outer housings.
+   - Exact matching DOM IDs between `controls_html`/`overlay_html` and `document.getElementById(...)` in `scene_js`.
    - Zero syntax errors and clean pass through `scripts/assemble.py` static validation.

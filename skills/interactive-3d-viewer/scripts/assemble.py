@@ -35,6 +35,42 @@ import re
 VALID_THEMES = {"obsidian", "archival", "daylight", "scientific"}
 TEMPLATE_PATH = "templates/viewer.html"
 
+BUILTIN_DOM_IDS = {
+    "domain-controls-section",
+    "domain-controls",
+    "val-explode",
+    "ctrl-explode",
+    "btn-slice-scope",
+    "val-slice",
+    "ctrl-slice-axis",
+    "ctrl-slice",
+    "btn-labels",
+    "btn-xray",
+    "btn-wireframe",
+    "btn-rotate",
+    "btn-grid",
+    "part-count",
+    "parts-list",
+    "btn-reset",
+    "btn-export",
+    "viewport-stage",
+    "studio-loader",
+    "studio-error",
+    "studio-error-msg",
+    "stage-overlay-slot",
+    "camera-hud",
+    "callout-layer",
+    "callout-svg",
+    "inspector-card",
+    "insp-cat",
+    "insp-name",
+    "insp-isolate",
+    "insp-close",
+    "insp-role",
+    "insp-specs",
+    "webgl-fallback",
+}
+
 _CONFIG_BLOCK_RE = re.compile(
     r"/\*\s*__STUDIO_CONFIG__\s*\*/.*?/\*\s*__END_STUDIO_CONFIG__\s*\*/",
     re.DOTALL,
@@ -43,18 +79,196 @@ _SCENE_BLOCK_RE = re.compile(
     r"/\*\s*__BUILD_SCENE__\s*\*/.*?/\*\s*__END_BUILD_SCENE__\s*\*/",
     re.DOTALL,
 )
-_JS_COMMENT_LINE_RE = re.compile(r"^\s*//")
 _EXTERNAL_URL_RE = re.compile(r"https?://", re.IGNORECASE)
 _TOP_LEVEL_IMPORT_RE = re.compile(r"^\s*import\s+[\w*{]", re.MULTILINE)
 _FORBIDDEN_RUNTIME_RE = re.compile(
-    r"\b(?:fetch\s*\(|XMLHttpRequest|esm\.sh|GLTFLoader|RGBELoader|EXRLoader|TextureLoader\s*\(\s*\)\s*\.load)\b"
+    r"\b(?:fetch\s*\(|XMLHttpRequest\b|esm\.sh\b|GLTFLoader\b|RGBELoader\b|EXRLoader\b|TextureLoader\s*\(\s*\)\s*\.load\b)"
+)
+_TRANSMISSION_RE = re.compile(r"\btransmission\s*:")
+_HALLUCINATED_THREE_RE = re.compile(
+    r"\bTHREE\.(GearGeometry|RatchetGeometry|SpringGeometry|SpiralSpringGeometry|PawlGeometry|RoundedBoxGeometry)\b"
 )
 _SCRIPT_TAG_RE = re.compile(r"<\s*/?\s*script\b", re.IGNORECASE)
 _SAFE_FILENAME_RE = re.compile(r"[^a-zA-Z0-9._-]+")
+_HTML_ID_RE = re.compile(r"""\bid\s*=\s*(['"])([^'"]+)\1""")
+_JS_GET_BY_ID_RE = re.compile(r"""\bgetElementById\s*\(\s*(['"])([^'"]+)\1\s*\)""")
+_JS_ASSIGN_ID_RE = re.compile(
+    r"""(?:\.id\s*=\s*|setAttribute\s*\(\s*['"]id['"]\s*,\s*)(['"])([^'"]+)\1"""
+)
 
 
-def _strip_block_comments(code: str) -> str:
-    return re.sub(r"/\*.*?\*/", "", code, flags=re.DOTALL)
+def _strip_comments_and_check_balance(code: str) -> tuple:
+    """
+    Single-pass JS lexical scanner verifying balanced delimiters ({}, (), [])
+    and unterminated strings / template literals / block comments.
+    Returns (code_without_comments_and_strings, code_without_comments, issues_list).
+    """
+    issues = []
+    stack = []
+    template_brace_depths = []
+    pairs = {"{": "}", "(": ")", "[": "]"}
+    closing = {"}": "{", ")": "(", "]": "["}
+
+    n = len(code)
+    i = 0
+    line = 1
+    out_stripped = []
+    out_uncommented = []
+    state = "code"
+    state_start_line = 1
+
+    while i < n:
+        ch = code[i]
+        nxt = code[i + 1] if i + 1 < n else ""
+
+        if ch == "\n":
+            line += 1
+
+        if state == "line_c":
+            if ch == "\n":
+                state = "code"
+                out_stripped.append("\n")
+                out_uncommented.append("\n")
+            i += 1
+            continue
+
+        if state == "block_c":
+            if ch == "*" and nxt == "/":
+                state = "code"
+                i += 2
+                continue
+            if ch == "\n":
+                out_stripped.append("\n")
+                out_uncommented.append("\n")
+            i += 1
+            continue
+
+        if state == "sq":
+            out_uncommented.append(ch)
+            if ch == "\\":
+                if i + 1 < n:
+                    out_uncommented.append(code[i + 1])
+                i += 2
+                continue
+            if ch == "\n":
+                issues.append(f"Unterminated single-quoted string near line {state_start_line}.")
+                state = "code"
+                out_stripped.append("\n")
+                i += 1
+                continue
+            if ch == "'":
+                state = "code"
+                out_stripped.append("''")
+            i += 1
+            continue
+
+        if state == "dq":
+            out_uncommented.append(ch)
+            if ch == "\\":
+                if i + 1 < n:
+                    out_uncommented.append(code[i + 1])
+                i += 2
+                continue
+            if ch == "\n":
+                issues.append(f"Unterminated double-quoted string near line {state_start_line}.")
+                state = "code"
+                out_stripped.append("\n")
+                i += 1
+                continue
+            if ch == '"':
+                state = "code"
+                out_stripped.append('""')
+            i += 1
+            continue
+
+        if state == "tpl":
+            out_uncommented.append(ch)
+            if ch == "\\":
+                if i + 1 < n:
+                    out_uncommented.append(code[i + 1])
+                i += 2
+                continue
+            if ch == "$" and nxt == "{":
+                out_uncommented.append("{")
+                template_brace_depths.append(len(stack))
+                stack.append(("{", line))
+                state = "code"
+                out_stripped.append("${")
+                i += 2
+                continue
+            if ch == "`":
+                state = "code"
+                out_stripped.append("``")
+            elif ch == "\n":
+                out_stripped.append("\n")
+            i += 1
+            continue
+
+        # state == "code"
+        if ch == "/" and nxt == "/":
+            state = "line_c"
+            i += 2
+            continue
+        if ch == "/" and nxt == "*":
+            state = "block_c"
+            state_start_line = line
+            i += 2
+            continue
+        if ch == "'":
+            state = "sq"
+            state_start_line = line
+            out_uncommented.append(ch)
+            i += 1
+            continue
+        if ch == '"':
+            state = "dq"
+            state_start_line = line
+            out_uncommented.append(ch)
+            i += 1
+            continue
+        if ch == "`":
+            state = "tpl"
+            state_start_line = line
+            out_uncommented.append(ch)
+            i += 1
+            continue
+
+        if ch in pairs:
+            stack.append((ch, line))
+        elif ch in closing:
+            if not stack or stack[-1][0] != closing[ch]:
+                expected = pairs[stack[-1][0]] if stack else "nothing"
+                issues.append(
+                    f"Unmatched '{ch}' at line {line} (expected '{expected}'). Check braces/brackets."
+                )
+                break
+            stack.pop()
+            if ch == "}" and template_brace_depths and len(stack) == template_brace_depths[-1]:
+                template_brace_depths.pop()
+                state = "tpl"
+                state_start_line = line
+
+        out_stripped.append(ch)
+        out_uncommented.append(ch)
+        i += 1
+
+    if not issues:
+        if state == "block_c":
+            issues.append(f"Unterminated block comment starting at line {state_start_line}.")
+        elif state == "sq":
+            issues.append(f"Unterminated single-quoted string starting at line {state_start_line}.")
+        elif state == "dq":
+            issues.append(f"Unterminated double-quoted string starting at line {state_start_line}.")
+        elif state == "tpl":
+            issues.append(f"Unterminated template literal starting at line {state_start_line}.")
+        elif stack:
+            opener, open_line = stack[-1]
+            issues.append(
+                f"Unclosed '{opener}' opened at line {open_line} (missing closing '{pairs[opener]}'). "
+                "Output may have been truncated."
+            )
+
+    return "".join(out_stripped), "".join(out_uncommented), issues
 
 
 def _validate_scene(scene_js: str, controls_html: str, overlay_html: str) -> list:
@@ -65,39 +279,58 @@ def _validate_scene(scene_js: str, controls_html: str, overlay_html: str) -> lis
         )
         return issues
 
-    if not re.search(r"\bfunction\s+buildScene\s*\(|\b(?:const|let|var)\s+buildScene\s*=", scene_js):
-        issues.append("scene_js must define `function buildScene(studio) { ... }`.")
-
-    if "registerPart" not in scene_js:
-        issues.append(
-            "scene_js must call `studio.registerPart(...)` for major sub-assemblies so Explode View, "
-            "Part Inspector, visibility toggles, and 3D callout pins work."
-        )
-
     if _SCRIPT_TAG_RE.search(scene_js):
         issues.append("scene_js must not contain `<script>` or `</script>` tags.")
 
     if _TOP_LEVEL_IMPORT_RE.search(scene_js):
         issues.append(
-            "Do not write ES `import` statements in scene_js — `THREE` and `RoundedBoxGeometry` are "
-            "already provided on the `studio` argument (`const { THREE, RoundedBoxGeometry } = studio;`)."
+            "Do not write ES `import` statements in scene_js — `THREE`, `RoundedBoxGeometry`, and `geo` are "
+            "already provided on the `studio` argument (`const { THREE, RoundedBoxGeometry, geo } = studio;`)."
         )
 
-    uncommented = _strip_block_comments(scene_js)
-    code_lines = [ln for ln in uncommented.splitlines() if not _JS_COMMENT_LINE_RE.match(ln)]
-    code_only = "\n".join(code_lines)
+    stripped_code, uncommented_code, lex_issues = _strip_comments_and_check_balance(scene_js)
+    if lex_issues:
+        issues.extend(lex_issues)
+        return issues
 
-    forbidden_match = _FORBIDDEN_RUNTIME_RE.search(code_only)
+    if not re.search(r"\bfunction\s+buildScene\s*\(|\b(?:const|let|var)\s+buildScene\s*=", stripped_code):
+        issues.append("scene_js must define `function buildScene(studio) { ... }`.")
+
+    if "registerPart" not in stripped_code:
+        issues.append(
+            "scene_js must call `studio.registerPart(...)` for major sub-assemblies so Explode View, "
+            "Part Inspector, visibility toggles, and 3D callout pins work."
+        )
+
+    forbidden_match = _FORBIDDEN_RUNTIME_RE.search(stripped_code)
     if forbidden_match:
         issues.append(
             f"scene_js uses disallowed external asset/network API '{forbidden_match.group(0)}'. "
             "All geometry and textures must be procedural (zero external fetches)."
         )
 
-    if _EXTERNAL_URL_RE.search(code_only):
+    if _EXTERNAL_URL_RE.search(uncommented_code):
         issues.append(
             "scene_js must not contain external http(s):// URLs (blocked by connect-src 'none'). "
             "Use procedural Three.js geometry and studio.textures helpers instead."
+        )
+
+    if _TRANSMISSION_RE.search(stripped_code):
+        issues.append(
+            "Do not use `transmission:` on MeshPhysicalMaterial (triggers slow multi-pass WebGL stalls). "
+            "Use `transparent: true, opacity: 0.28–0.42, roughness: 0.08, clearcoat: 1.0` instead."
+        )
+
+    hallucinated = _HALLUCINATED_THREE_RE.search(stripped_code)
+    if hallucinated:
+        ctor = hallucinated.group(1)
+        hint = (
+            "`studio.RoundedBoxGeometry`"
+            if ctor == "RoundedBoxGeometry"
+            else "`studio.geo.gearGeometry / ratchetGeometry / pawlGeometry / springGeometry / spiralSpringGeometry`"
+        )
+        issues.append(
+            f"`THREE.{ctor}` does not exist on the THREE namespace. Use {hint} instead."
         )
 
     if controls_html and _SCRIPT_TAG_RE.search(controls_html):
@@ -105,6 +338,27 @@ def _validate_scene(scene_js: str, controls_html: str, overlay_html: str) -> lis
 
     if overlay_html and _SCRIPT_TAG_RE.search(overlay_html):
         issues.append("overlay_html must be pure HTML/SVG markup — put all JavaScript updates inside scene_js.")
+
+    # Cross-check document.getElementById('...') calls in scene_js against declared HTML IDs
+    declared_ids = set(BUILTIN_DOM_IDS)
+    for html_chunk in (controls_html or "", overlay_html or ""):
+        for _q, dom_id in _HTML_ID_RE.findall(html_chunk):
+            declared_ids.add(dom_id)
+    # Also allow IDs dynamically created inside scene_js (via innerHTML, el.id =, or setAttribute)
+    for _q, dom_id in _HTML_ID_RE.findall(uncommented_code):
+        declared_ids.add(dom_id)
+    for _q, dom_id in _JS_ASSIGN_ID_RE.findall(uncommented_code):
+        declared_ids.add(dom_id)
+
+    missing_ids = []
+    for _q, ref_id in _JS_GET_BY_ID_RE.findall(uncommented_code):
+        if ref_id not in declared_ids and ref_id not in missing_ids:
+            missing_ids.append(ref_id)
+    if missing_ids:
+        issues.append(
+            f"scene_js calls document.getElementById() for undeclared DOM ID(s): {', '.join(missing_ids)}. "
+            "Declare matching id=\"...\" attributes inside controls_html or overlay_html."
+        )
 
     return issues
 

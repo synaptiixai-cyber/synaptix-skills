@@ -1,0 +1,2483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{BLUEPRINT_TITLE}}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #f8f9fb;
+      --desk: #e7ebf1;
+      --ink: #161b26;
+      --ink-2: #4a5263;
+      --ink-3: #8a93a3;
+      --rule: #cfd6e0;
+      --rule-soft: #e4e9f0;
+      --grid: rgba(70, 110, 160, 0.06);
+      --grid-major: rgba(70, 110, 160, 0.11);
+      --in: #2f7de1;
+      --co: #d98e04;
+      --pw: #e5482f;
+      --ex: #7b8494;
+      --sheet-pad: 26px;
+      --sans: "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+    button { font: inherit; color: inherit; }
+
+    /* Root container: crisp fixed 680px in inline chat card, full 100vh in Fullscreen / Pop-out */
+    .kb-root {
+      position: relative;
+      width: 100%;
+      height: 680px;
+      overflow: hidden;
+      background-color: var(--paper);
+      background-image:
+        linear-gradient(var(--grid-major) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(var(--grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+      background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+      background-position: -1px -1px;
+    }
+    html.synaptix-fullscreen,
+    html.synaptix-fullscreen body,
+    html.synaptix-standalone,
+    html.synaptix-standalone body {
+      height: 100% !important;
+    }
+    html.synaptix-fullscreen .kb-root,
+    html.synaptix-standalone .kb-root {
+      height: 100vh !important;
+    }
+
+    /* ---------- loading & error states (never blank) ---------- */
+    .kb-loader {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: rgba(248, 249, 251, 0.88);
+      pointer-events: none;
+      transition: opacity 0.28s ease;
+    }
+    .kb-loader.done { opacity: 0; visibility: hidden; }
+    .kb-spinner {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid var(--rule);
+      border-top-color: var(--ink);
+      animation: kb-spin 0.75s linear infinite;
+    }
+    @keyframes kb-spin { to { transform: rotate(360deg); } }
+    .kb-loader-txt {
+      font: 500 11px/1 var(--mono);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+    }
+    .kb-error {
+      position: absolute;
+      inset: 24px;
+      z-index: 30;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 24px;
+      background: var(--paper);
+      border: 1.5px solid var(--pw);
+      text-align: center;
+    }
+    .kb-error.show { display: flex; }
+    .kb-error-title {
+      font: 400 24px/1.1 var(--serif);
+      color: var(--pw);
+    }
+    .kb-error-msg {
+      max-width: 560px;
+      font: 400 11.5px/1.5 var(--mono);
+      color: var(--ink-2);
+      background: #fff;
+      border: 1px solid var(--rule);
+      padding: 10px 14px;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    /* ---------- 3D stage (persistent across layout toggles) ---------- */
+    .stage {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+    }
+    #gl {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+    #gl:active { cursor: grabbing; }
+    .leaders {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: visible;
+    }
+    .callouts {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .callout {
+      position: absolute;
+      left: 0;
+      top: 0;
+      white-space: nowrap;
+      font: 500 11.5px/1 var(--sans);
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: opacity 0.2s;
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    .callout .bn {
+      width: 19px;
+      height: 19px;
+      border-radius: 50%;
+      border: 1.2px solid var(--ink);
+      display: grid;
+      place-items: center;
+      font: 500 9.5px/1 var(--mono);
+      background: var(--paper);
+      flex: none;
+    }
+    .callout .nm {
+      background: rgba(248, 249, 251, 0.9);
+      padding: 2px 4px;
+    }
+    .callout.left { flex-direction: row-reverse; }
+    .callout.active .bn {
+      background: var(--pw);
+      border-color: var(--pw);
+      color: #fff;
+    }
+    .stage.no-callouts .callouts,
+    .stage.no-callouts .leaders { opacity: 0; pointer-events: none; }
+    .cyltag { pointer-events: auto; cursor: pointer; }
+    .cyltag .bn { width: 20px; height: 20px; border-width: 1.5px; opacity: 0.65; }
+    .cyltag.focus .bn {
+      opacity: 1;
+      color: var(--paper) !important;
+      background: var(--tagc, var(--ink));
+    }
+
+    /* ---------- shared controls & typography ---------- */
+    .kb-hud { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+    .kb-hud button,
+    .kb-hud input,
+    .kb-hud canvas,
+    .kb-hud li,
+    .kb-hud .block,
+    .kb-hud .topbar,
+    .kb-hud .fig-head,
+    .kb-hud .fig-foot { pointer-events: auto; }
+
+    h1 {
+      font: 400 36px/1.02 var(--serif);
+      letter-spacing: -0.01em;
+      margin: 2px 0 8px;
+      text-wrap: balance;
+    }
+    h1 em { font-style: italic; color: var(--pw); }
+    .lede { margin: 0; font-size: 13px; line-height: 1.44; color: var(--ink-2); }
+
+    .lbl {
+      font: 400 10px/1 var(--mono);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+    .toggles {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .tog {
+      background: none;
+      border: 0;
+      padding: 4px 0;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font: 500 12px/1 var(--sans);
+      color: var(--ink-3);
+    }
+    .tog::before {
+      content: "";
+      width: 11px;
+      height: 11px;
+      border: 1.3px solid currentColor;
+      flex: none;
+    }
+    .tog.on { color: var(--ink); }
+    .tog.on::before {
+      background: var(--ink);
+      box-shadow: inset 0 0 0 2px var(--paper);
+    }
+    .mode-btn {
+      background: var(--paper);
+      border: 1.2px solid var(--ink);
+      padding: 5px 9px;
+      cursor: pointer;
+      font: 500 10.5px/1 var(--mono);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+    .mode-btn:hover { background: var(--ink); color: var(--paper); }
+
+    .tog:focus-visible,
+    .seg button:focus-visible,
+    .tbtn:focus-visible,
+    .phase-list li:focus-visible,
+    .mode-btn:focus-visible,
+    .act:focus-visible,
+    .itag:focus-visible {
+      outline: 2px solid var(--in);
+      outline-offset: 2px;
+    }
+
+    .seg { display: flex; border: 1px solid var(--ink); background: var(--paper); }
+    .seg button {
+      background: transparent;
+      border: 0;
+      padding: 6px 10px;
+      cursor: pointer;
+      font: 500 11.5px/1 var(--mono);
+      color: var(--ink-2);
+    }
+    .seg button + button { border-left: 1px solid var(--rule); }
+    .seg button.on { background: var(--ink); color: var(--paper); }
+    .seg-mini { margin-left: auto; }
+    .seg-mini button { padding: 4px 7px; font-size: 10.5px; }
+    .seg-wide { width: 100%; }
+    .seg-wide button { flex: 1; }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 20px;
+      background: transparent;
+      margin: 0;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 4px;
+      background: linear-gradient(90deg, var(--ink) 0 var(--fill, 25%), var(--rule) var(--fill, 25%));
+    }
+    input[type="range"]::-moz-range-track { height: 4px; background: var(--rule); }
+    input[type="range"]::-moz-range-progress { height: 4px; background: var(--ink); }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 15px;
+      height: 15px;
+      margin-top: -5.5px;
+      border-radius: 50%;
+      background: var(--paper);
+      border: 2px solid var(--ink);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--paper);
+      border: 2px solid var(--ink);
+    }
+
+    .transport {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 7px;
+      margin: 10px 0 10px;
+      flex-wrap: wrap;
+    }
+    .tbtn {
+      width: 36px;
+      height: 36px;
+      background: var(--paper);
+      border: 1px solid var(--ink);
+      border-radius: 50%;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex: none;
+    }
+    .tbtn:hover { background: rgba(22, 27, 38, 0.06); }
+    .tbtn svg {
+      width: 15px;
+      height: 15px;
+      fill: none;
+      stroke: var(--ink);
+      stroke-width: 1.7;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+    .tbtn.play { width: 44px; height: 44px; background: var(--ink); }
+    .tbtn.play svg { stroke: var(--paper); fill: var(--paper); }
+    .tbtn.play .i-play { display: none; }
+    .tbtn.play.paused .i-play { display: block; }
+    .tbtn.play.paused .i-pause { display: none; }
+
+    .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+    .act {
+      background: var(--paper);
+      border: 1px solid var(--ink);
+      padding: 6px 9px;
+      cursor: pointer;
+      font: 500 11px/1 var(--mono);
+      color: var(--ink);
+    }
+    .act:hover { background: rgba(22, 27, 38, 0.06); }
+    .act.on { background: var(--ink); color: var(--paper); }
+
+    /* =====================================================================
+       SHEET LAYOUT (Engineering Drawing Border + Panels A, B, C)
+       ===================================================================== */
+    .sheet-frame {
+      position: absolute;
+      inset: 8px;
+      pointer-events: none;
+      z-index: 1;
+      border: 1px solid var(--rule);
+    }
+    .sheet-frame::after {
+      content: "";
+      position: absolute;
+      inset: 16px;
+      border: 1.5px solid var(--ink);
+    }
+    .zones {
+      position: absolute;
+      display: flex;
+      font: 400 9.5px/1 var(--mono);
+      color: var(--ink-3);
+    }
+    .zones span { flex: 1; text-align: center; position: relative; }
+    .zones-top, .zones-bottom { left: 16px; right: 16px; height: 16px; align-items: center; }
+    .zones-top { top: 0; }
+    .zones-bottom { bottom: 0; }
+    .zones-top span + span::before, .zones-bottom span + span::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 3px;
+      height: 10px;
+      border-left: 1px solid var(--rule);
+    }
+    .zones-left, .zones-right { top: 16px; bottom: 16px; width: 16px; flex-direction: column; }
+    .zones-left span, .zones-right span { display: flex; align-items: center; justify-content: center; }
+    .zones-left { left: 0; }
+    .zones-right { right: 0; }
+    .zones-left span + span::before, .zones-right span + span::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 3px;
+      width: 10px;
+      border-top: 1px solid var(--rule);
+    }
+
+    .layout {
+      position: absolute;
+      inset: calc(var(--sheet-pad) + 10px);
+      display: grid;
+      z-index: 2;
+      pointer-events: none;
+      grid-template-columns: 276px 1fr 264px;
+      grid-template-rows: auto auto 1fr auto;
+      gap: 10px 18px;
+    }
+    .topbar {
+      grid-column: 1 / 4;
+      grid-row: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--rule);
+    }
+    .fig-tag {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      font: 400 10.5px/1 var(--mono);
+      color: var(--ink-2);
+      letter-spacing: 0.04em;
+      min-width: 0;
+    }
+    .fig-tag b {
+      font: 500 10.5px/1 var(--mono);
+      color: var(--paper);
+      background: var(--ink);
+      padding: 4px 7px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      flex: none;
+    }
+    .fig-tag span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .masthead { grid-column: 1; grid-row: 2; pointer-events: none; }
+
+    .block {
+      position: relative;
+      background: rgba(248, 249, 251, 0.92);
+      border-top: 2px solid var(--ink);
+      padding-top: 8px;
+    }
+    .block-head {
+      font: 400 10px/1 var(--mono);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 8px;
+      min-height: 20px;
+    }
+    .ph-n {
+      width: 16px;
+      height: 16px;
+      border: 1px solid var(--ink);
+      display: grid;
+      place-items: center;
+      font-size: 9px;
+      color: var(--ink);
+      flex: none;
+    }
+
+    .phase-panel {
+      grid-column: 1;
+      grid-row: 3;
+      align-self: start;
+      overflow-y: auto;
+      max-height: 100%;
+    }
+    .phase-now { display: flex; align-items: center; gap: 12px; }
+    .phase-num {
+      font: italic 400 46px/0.82 var(--serif);
+      color: var(--accent, var(--in));
+      min-width: 44px;
+      transition: color 0.25s;
+    }
+    .phase-name { font: 400 26px/1.02 var(--serif); }
+    .phase-nick {
+      font: 400 11px/1.3 var(--mono);
+      color: var(--accent, var(--in));
+      margin-top: 3px;
+      transition: color 0.25s;
+    }
+    .phase-text {
+      font-size: 12.5px;
+      line-height: 1.44;
+      color: var(--ink-2);
+      margin: 8px 0;
+    }
+    .phase-list {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 8px;
+      display: grid;
+      border: 1px solid var(--rule);
+    }
+    .phase-list li {
+      font: 500 11px/1 var(--sans);
+      color: var(--ink-3);
+      padding: 6px 3px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: color 0.15s, background 0.15s;
+    }
+    .phase-list li + li { border-left: 1px solid var(--rule); }
+    .phase-list li:hover { color: var(--ink); }
+    .phase-list li i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
+    .phase-list li.on { color: var(--paper); background: var(--ink); }
+
+    .readout { margin: 0; }
+    .readout div {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 1px solid var(--rule-soft);
+      padding: 4px 0;
+      gap: 8px;
+    }
+    .readout dt { font-size: 12px; color: var(--ink-2); }
+    .readout dd {
+      margin: 0;
+      font: 500 11.5px/1 var(--mono);
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+    .readout dd.on { color: var(--in); }
+    .readout dd.hot { color: var(--pw); }
+
+    .instr-panel {
+      grid-column: 3;
+      grid-row: 2 / 5;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      min-height: 0;
+    }
+    .gauge-wrap { position: relative; margin: 0 auto; width: 100%; max-width: 170px; }
+    .gauge { width: 100%; display: block; overflow: visible; }
+    .gauge-read { position: absolute; left: 0; right: 0; top: 73%; text-align: center; }
+    .gauge-read b { font: 500 20px/1 var(--mono); font-variant-numeric: tabular-nums; }
+    .gauge-read span {
+      font: 400 9.5px/1 var(--mono);
+      color: var(--ink-3);
+      margin-left: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .ctrl { margin-top: 8px; }
+    .ctrl-row { display: flex; justify-content: space-between; margin-bottom: 5px; gap: 8px; }
+    .ctrl-row label { font-size: 12px; font-weight: 500; }
+    .ctrl-row span { font: 500 11.5px/1 var(--mono); font-variant-numeric: tabular-nums; }
+    .hint { margin: 4px 0 0; font-size: 11px; line-height: 1.38; color: var(--ink-3); }
+
+    .plot-box { margin-top: 10px; border-top: 1px solid var(--rule); padding-top: 8px; }
+    .plot-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 500; margin-bottom: 4px; }
+    .plot-sub { font: 400 10.5px/1.4 var(--mono); color: var(--ink-3); }
+    .plot-sub b { color: var(--ink); font-weight: 500; }
+    #plot { width: 100%; height: auto; display: block; aspect-ratio: 560 / 250; }
+
+    .chart-panel { grid-column: 1 / 3; grid-row: 4; min-width: 0; }
+    .chart-panel .block-head { margin-bottom: 4px; }
+    .key {
+      list-style: none;
+      margin: 0 0 0 auto;
+      padding: 0;
+      display: flex;
+      gap: 12px;
+      text-transform: none;
+      letter-spacing: 0;
+      flex-wrap: wrap;
+    }
+    .key li { font: 400 11px/1 var(--sans); color: var(--ink-2); display: flex; align-items: center; gap: 5px; }
+    .key i { width: 12px; height: 7px; display: inline-block; }
+    #chart { width: 100%; height: calc(18px + var(--rows, 1) * 20px); display: block; cursor: ew-resize; touch-action: none; }
+    .chart-note { margin: 4px 0 0; font-size: 11px; color: var(--ink-3); }
+
+    .title-block {
+      margin-top: auto;
+      flex: none;
+      border: 1.5px solid var(--ink);
+      background: var(--paper);
+      font-family: var(--mono);
+    }
+    .title-block span {
+      display: block;
+      font-size: 8.5px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      margin-bottom: 3px;
+    }
+    .title-block b { font-weight: 500; font-size: 11px; }
+    .tb-main {
+      padding: 6px 9px;
+      border-bottom: 1px solid var(--ink);
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .tb-main span { margin: 0; }
+    .tb-main b { font: 400 17px/1 var(--serif); }
+    .tb-grid { display: grid; grid-template-columns: 1.3fr 1fr 1fr; }
+    .tb-grid div { padding: 5px 8px; }
+    .tb-grid div + div { border-left: 1px solid var(--rule); }
+
+    /* Compact height inside 680px inline Sheet mode */
+    .kb-root[data-layout="sheet"].kb-short .lede,
+    .kb-root[data-layout="sheet"].kb-short .hint,
+    .kb-root[data-layout="sheet"].kb-short .chart-note { display: none; }
+    .kb-root[data-layout="sheet"].kb-short h1 { font-size: 28px; margin-bottom: 4px; }
+    .kb-root[data-layout="sheet"].kb-short .gauge-wrap { max-width: 138px; }
+    .kb-root[data-layout="sheet"].kb-short .phase-num { font-size: 38px; min-width: 36px; }
+    .kb-root[data-layout="sheet"].kb-short .phase-name { font-size: 22px; }
+    .kb-root[data-layout="sheet"].kb-short #plot { aspect-ratio: 560 / 210; }
+    .kb-root[data-layout="sheet"].kb-short .transport { margin: 6px 0; }
+
+    /* Narrow screens in Sheet mode stack cleanly inside scrollable root */
+    .kb-root[data-layout="sheet"].kb-narrow {
+      overflow-y: auto;
+    }
+    .kb-root[data-layout="sheet"].kb-narrow .sheet-frame { display: none; }
+    .kb-root[data-layout="sheet"].kb-narrow .stage {
+      position: sticky;
+      top: 0;
+      height: 330px;
+      background: var(--paper);
+      border-bottom: 1px solid var(--ink);
+      z-index: 3;
+    }
+    .kb-root[data-layout="sheet"].kb-narrow .kb-hud { position: relative; inset: auto; }
+    .kb-root[data-layout="sheet"].kb-narrow .layout {
+      position: relative;
+      inset: auto;
+      padding: 14px;
+      grid-template-columns: 1fr;
+      grid-template-rows: none;
+      gap: 14px;
+    }
+    .kb-root[data-layout="sheet"].kb-narrow .topbar,
+    .kb-root[data-layout="sheet"].kb-narrow .masthead,
+    .kb-root[data-layout="sheet"].kb-narrow .phase-panel,
+    .kb-root[data-layout="sheet"].kb-narrow .instr-panel,
+    .kb-root[data-layout="sheet"].kb-narrow .chart-panel {
+      grid-column: 1;
+      grid-row: auto;
+      max-height: none;
+    }
+
+    /* =====================================================================
+       FIGURE LAYOUT (Uncluttered Drafting Card — ideal for inline chat!)
+       ===================================================================== */
+    .kb-root[data-layout="figure"] {
+      background: var(--desk);
+      background-image: none;
+    }
+    .fig-card {
+      position: absolute;
+      inset: 12px;
+      z-index: 0;
+      border-radius: 16px;
+      background-color: var(--paper);
+      background-image:
+        linear-gradient(var(--grid-major) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(var(--grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+      background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+      border: 1px solid var(--rule);
+      box-shadow: 0 1px 2px rgba(22, 27, 38, 0.06), 0 12px 32px -18px rgba(22, 27, 38, 0.25);
+    }
+    .fig {
+      position: absolute;
+      inset: 12px;
+      z-index: 2;
+      pointer-events: none;
+      padding: 16px 22px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .fig-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 18px;
+    }
+    .status { font: 400 11px/1.45 var(--mono); color: var(--ink-2); }
+    .status b { font-weight: 500; color: var(--ink); }
+    .chip {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 6px;
+      margin-top: 6px;
+      padding: 4px 8px;
+      border: 1px solid var(--ink);
+      background: var(--paper);
+      font: 400 11px/1.2 var(--mono);
+      color: var(--ink-2);
+    }
+    .chip b { font-weight: 500; color: var(--accent, var(--ink)); }
+    .fig-phase-blurb {
+      max-width: 310px;
+      margin: 6px 0 0;
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: var(--ink-2);
+      background: rgba(248, 249, 251, 0.84);
+      padding: 2px 4px;
+    }
+    .fig-title { text-align: right; }
+    .fig-title h1 { font-size: 25px; margin: 0 0 7px; }
+
+    .fig-foot {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: rgba(248, 249, 251, 0.88);
+      padding: 6px 10px;
+      border-top: 1px solid var(--rule);
+      margin: 0 -8px -4px;
+    }
+    .fig-foot .transport { margin: 0; gap: 5px; }
+    .fig-foot .tbtn { width: 32px; height: 32px; }
+    .fig-foot .tbtn.play { width: 38px; height: 38px; }
+    .fig-foot .tbtn svg { width: 13px; height: 13px; }
+    .fig-foot .seg button { padding: 5px 8px; font-size: 11px; }
+    .fig-foot .acts { margin: 0; }
+    .fig-foot .seg-mini { margin-left: 0; }
+    .ctrl-inline { display: flex; align-items: center; gap: 8px; margin: 0; }
+    .ctrl-inline label { font-size: 11.5px; font-weight: 500; white-space: nowrap; }
+    .ctrl-inline input { width: 120px; }
+    .ctrl-inline span { font: 500 11.5px/1 var(--mono); font-variant-numeric: tabular-nums; min-width: 42px; }
+    .orbit-hint {
+      margin-left: auto;
+      font: 400 10.5px/1 var(--mono);
+      color: var(--ink-3);
+      letter-spacing: 0.04em;
+    }
+    .itag {
+      position: absolute;
+      left: 0;
+      top: 0;
+      white-space: nowrap;
+      cursor: pointer;
+      font: 500 11px/1 var(--mono);
+      color: var(--ink);
+      background: var(--paper);
+      border: 1px solid var(--ink);
+      padding: 4px 7px;
+      transition: background 0.18s, color 0.18s;
+      pointer-events: auto;
+    }
+    .itag.focus {
+      background: var(--tagc, var(--ink));
+      border-color: var(--tagc, var(--ink));
+      color: #fff;
+    }
+    .stage.no-callouts .itag { opacity: 1; }
+
+    @media (max-width: 720px) {
+      .fig-card, .fig { inset: 6px; }
+      .fig { padding: 10px 12px 10px; }
+      .fig-head { flex-direction: column-reverse; gap: 6px; }
+      .fig-title { text-align: left; }
+      .fig-title h1 { font-size: 20px; margin-bottom: 4px; }
+      .fig-phase-blurb { display: none; }
+      .kb-root[data-layout="figure"] .toggles { justify-content: flex-start; gap: 8px; }
+      .fig-foot { gap: 6px 8px; }
+      .ctrl-inline input { width: 90px; }
+      .orbit-hint { display: none; }
+    }
+  </style>
+
+  <!-- CSP-safe jsDelivr Import Map (minified Three.js r169 — only 2 ESM files) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="kb-root" id="kb-root" data-layout="figure">
+    <div class="kb-loader" id="kb-loader">
+      <div class="kb-spinner"></div>
+      <div class="kb-loader-txt">Drawing 3D blueprint&hellip;</div>
+    </div>
+    <div class="kb-error" id="kb-error" role="alert">
+      <div class="kb-error-title">Could not render 3D blueprint</div>
+      <div class="kb-error-msg" id="kb-error-msg"></div>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="gl" aria-label="Interactive 3D mechanism blueprint"></canvas>
+      <svg class="leaders" id="leaders"></svg>
+      <div class="callouts" id="callouts"></div>
+    </div>
+    <div class="kb-hud" id="kb-hud"></div>
+  </div>
+
+  <script type="module">
+    const showError = (err) => {
+      const box = document.getElementById('kb-error');
+      const msg = document.getElementById('kb-error-msg');
+      const loader = document.getElementById('kb-loader');
+      if (loader) loader.classList.add('done');
+      if (msg) msg.textContent = (err && (err.stack || err.message)) ? String(err.message || err) : String(err);
+      if (box) box.classList.add('show');
+    };
+    window.addEventListener('error', (e) => showError(e.error || e.message));
+    window.addEventListener('unhandledrejection', (e) => showError(e.reason));
+
+    if (window.self === window.top) {
+      document.documentElement.classList.add('synaptix-standalone');
+    }
+
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. BLUEPRINT CONFIG (Injected by scripts/assemble.py)
+    // =========================================================================
+    const BLUEPRINT_CONFIG = /* __BLUEPRINT_CONFIG__ */ {
+      defaultLayout: 'auto',
+      exportFilename: 'kinetic-blueprint.png',
+    } /* __END_BLUEPRINT_CONFIG__ */;
+
+    // =========================================================================
+    // 2. RENDERING & MECHANICAL GEOMETRY KIT (Zero PMREM / Zero Shadow Maps)
+    // =========================================================================
+    const D2R = Math.PI / 180;
+    const mod = (a, n) => ((a % n) + n) % n;
+    const clamp01 = (x) => Math.min(1, Math.max(0, x));
+    const smooth = (a, b, x) => {
+      const t = clamp01((x - a) / (b - a));
+      return t * t * (3 - 2 * t);
+    };
+    const INK_HEX = '#161b26';
+    const PAPER_HEX = '#f8f9fb';
+    const HUES = { blue: '#2f7de1', ochre: '#d98e04', red: '#e5482f', grey: '#7b8494' };
+
+    function rng(seed = 1) {
+      let s = seed >>> 0;
+      return () => {
+        s = (s + 0x6d2b79f5) >>> 0;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function makeKit(canvas) {
+      const INK = new THREE.Color(INK_HEX);
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: false });
+      } catch (err) {
+        throw new Error('WebGL is unavailable in this browser context. Try opening in Pop-out.');
+      }
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setClearColor(0x000000, 0);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
+      const controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.enablePan = false;
+      controls.autoRotateSpeed = 0.6;
+
+      // Crisp hand-colored engineering drawing lighting (instant startup, zero shadow pass)
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x8a96aa, 1.55));
+      const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+      sun.position.set(4, 8, 6);
+      scene.add(sun);
+
+      // Three-step toon ramp
+      const ramp = new THREE.DataTexture(
+        new Uint8Array([150, 150, 150, 255, 205, 205, 205, 255, 255, 255, 255, 255]),
+        3, 1
+      );
+      ramp.minFilter = ramp.magFilter = THREE.NearestFilter;
+      ramp.needsUpdate = true;
+
+      const toon = (hex, extra = {}) => new THREE.MeshToonMaterial({
+        color: hex,
+        gradientMap: ramp,
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1,
+        ...extra,
+      });
+
+      const M = {
+        steel: toon('#c3ccd8'),
+        alloy: toon('#eef1f5'),
+        dark: toon('#a4afbe'),
+        valve: toon('#dde3ec'),
+        ceramic: toon('#ffffff'),
+        rubber: toon('#8f98a7'),
+        copper: toon('#d39a63'),
+        brass: toon('#d8b467'),
+        accent: toon('#e5482f'),
+        glass: toon('#8dbcf2', { transparent: true, opacity: 0.26, depthWrite: false, polygonOffset: false }),
+      };
+
+      const lineMat = new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: 0.85 });
+      const ghostLine = new THREE.LineDashedMaterial({ color: INK, transparent: true, opacity: 0.45, dashSize: 0.09, gapSize: 0.07 });
+      const ghostFill = new THREE.MeshBasicMaterial({ color: 0x6b8ab0, transparent: true, opacity: 0.035, depthWrite: false, side: THREE.DoubleSide });
+
+      // Constant-pixel inverted-hull silhouette outline
+      const outlineMat = new THREE.ShaderMaterial({
+        uniforms: { uColor: { value: INK.clone() }, uPx: { value: 0.002 } },
+        vertexShader: `
+          uniform float uPx;
+          void main() {
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            vec3 n = normalize(normalMatrix * normal);
+            mv.xyz += n * uPx * max(-mv.z, 0.1);
+            gl_Position = projectionMatrix * mv;
+          }`,
+        fragmentShader: `
+          uniform vec3 uColor;
+          void main() { gl_FragColor = vec4(uColor, 1.0); }`,
+        side: THREE.BackSide,
+      });
+
+      function part(geo, mat, { edges = 30, outline = true } = {}) {
+        const g = new THREE.Group();
+        g.add(new THREE.Mesh(geo, mat));
+        if (edges) g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, edges), lineMat));
+        if (outline) g.add(new THREE.Mesh(geo, outlineMat));
+        return g;
+      }
+
+      function ghost(geo, threshold = 30) {
+        const g = new THREE.Group();
+        g.add(new THREE.Mesh(geo, ghostFill));
+        const l = new THREE.LineSegments(new THREE.EdgesGeometry(geo, threshold), ghostLine);
+        l.computeLineDistances();
+        g.add(l);
+        return g;
+      }
+
+      function ghostRings(curve, r, count = 5) {
+        const g = new THREE.Group();
+        const frames = curve.computeFrenetFrames(24, false);
+        for (let i = 0; i < count; i++) {
+          const k = Math.round((i / Math.max(1, count - 1)) * 24);
+          const c = curve.getPointAt(k / 24), n = frames.normals[k], b = frames.binormals[k];
+          const ring = [];
+          for (let j = 0; j <= 24; j++) {
+            const a = (j / 24) * Math.PI * 2;
+            ring.push(c.clone().addScaledVector(n, Math.cos(a) * r).addScaledVector(b, Math.sin(a) * r));
+          }
+          const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(ring), ghostLine);
+          l.computeLineDistances();
+          g.add(l);
+        }
+        return g;
+      }
+
+      function markLine(len, r0, color = 0xe5482f) {
+        const g = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(0, r0, 0),
+          new THREE.Vector3(0, r0 + len, 0),
+        ]);
+        return new THREE.Line(g, new THREE.LineBasicMaterial({ color }));
+      }
+
+      function inkRing(r, y = 0, mat = lineMat, seg = 48) {
+        return new THREE.LineLoop(
+          new THREE.BufferGeometry().setFromPoints(
+            Array.from({ length: seg }, (_, k) => {
+              const a = (k / seg) * Math.PI * 2;
+              return new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
+            })
+          ),
+          mat
+        );
+      }
+
+      function inkRingZ(r, z = 0, mat = lineMat, seg = 48) {
+        return new THREE.LineLoop(
+          new THREE.BufferGeometry().setFromPoints(
+            Array.from({ length: seg }, (_, k) => {
+              const a = (k / seg) * Math.PI * 2;
+              return new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, z);
+            })
+          ),
+          mat
+        );
+      }
+
+      // ---------- Mechanical geometry helpers ----------
+      const xCyl = (r, len, seg = 32, open = false) =>
+        new THREE.CylinderGeometry(r, r, len, seg, 1, open).rotateZ(Math.PI / 2);
+      const yCyl = (r, len, seg = 32, open = false) =>
+        new THREE.CylinderGeometry(r, r, len, seg, 1, open);
+      const zCyl = (r, len, seg = 32, open = false) =>
+        new THREE.CylinderGeometry(r, r, len, seg, 1, open).rotateX(Math.PI / 2);
+      const aimX = (dy, dz) => Math.atan2(dy, -dz);
+      const aimZ = (dx, dy) => Math.atan2(dy, dx);
+
+      function roundedBox(w, h, d, r = 0.06, seg = 3) {
+        const rr = Math.min(r, w * 0.45, h * 0.45);
+        const s = new THREE.Shape();
+        const x = -w / 2, y = -h / 2;
+        s.moveTo(x + rr, y);
+        s.lineTo(x + w - rr, y);
+        s.quadraticCurveTo(x + w, y, x + w, y + rr);
+        s.lineTo(x + w, y + h - rr);
+        s.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+        s.lineTo(x + rr, y + h);
+        s.quadraticCurveTo(x, y + h, x, y + h - rr);
+        s.lineTo(x, y + rr);
+        s.quadraticCurveTo(x, y, x + rr, y);
+        const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: seg });
+        g.translate(0, 0, -d / 2);
+        return g;
+      }
+
+      function _orientExtrude(g, depth, axis) {
+        g.translate(0, 0, -depth / 2);
+        if (axis === 'x') g.rotateY(Math.PI / 2);
+        else if (axis === 'y') g.rotateX(Math.PI / 2);
+        return g;
+      }
+
+      function gearGeometry(r, teeth, depth, hole = 0.18, toothH = 0.06, axis = 'x') {
+        const s = new THREE.Shape();
+        for (let k = 0; k <= teeth * 4; k++) {
+          const a = (k / (teeth * 4)) * Math.PI * 2;
+          const rr = (k % 4 < 2) ? r : r - toothH;
+          k === 0 ? s.moveTo(rr * Math.cos(a), rr * Math.sin(a)) : s.lineTo(rr * Math.cos(a), rr * Math.sin(a));
+        }
+        if (hole > 0 && hole < r - toothH - 0.02) {
+          const h = new THREE.Path();
+          h.absarc(0, 0, hole, 0, Math.PI * 2, true);
+          s.holes.push(h);
+        }
+        const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 16 });
+        return _orientExtrude(g, depth, axis);
+      }
+
+      /** Asymmetric sawtooth ratchet gear (steep locking face + sloped ramp). */
+      function ratchetGeometry(r, teeth, depth, hole = 0.22, toothH = 0.14, axis = 'z', dir = 1) {
+        const s = new THREE.Shape();
+        const rIn = r - toothH;
+        const step = (Math.PI * 2) / teeth;
+        for (let i = 0; i < teeth; i++) {
+          const a0 = i * step;
+          const aTip = dir >= 0 ? a0 + step * 0.14 : a0 + step * 0.86;
+          const aMid = dir >= 0 ? a0 + step * 0.88 : a0 + step * 0.12;
+          if (i === 0) s.moveTo(rIn * Math.cos(a0), rIn * Math.sin(a0));
+          else s.lineTo(rIn * Math.cos(a0), rIn * Math.sin(a0));
+          if (dir >= 0) {
+            s.lineTo(r * Math.cos(aTip), r * Math.sin(aTip));
+            s.lineTo(rIn * Math.cos(aMid), rIn * Math.sin(aMid));
+          } else {
+            s.lineTo(rIn * Math.cos(aMid), rIn * Math.sin(aMid));
+            s.lineTo(r * Math.cos(aTip), r * Math.sin(aTip));
+          }
+        }
+        s.closePath();
+        if (hole > 0 && hole < rIn - 0.02) {
+          const h = new THREE.Path();
+          h.absarc(0, 0, hole, 0, Math.PI * 2, true);
+          s.holes.push(h);
+        }
+        const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 16 });
+        return _orientExtrude(g, depth, axis);
+      }
+
+      /** Pivoted locking pawl with pivot at (0,0,0), arm extending along +X (or flip with scale.x=-1). */
+      function pawlGeometry(len = 0.75, width = 0.2, hookDepth = 0.16, depth = 0.18) {
+        const hw = width / 2;
+        const s = new THREE.Shape();
+        s.absarc(0, 0, hw * 1.15, Math.PI * 0.5, Math.PI * 1.5, false);
+        s.lineTo(len - hookDepth * 0.8, -hw * 0.8);
+        s.lineTo(len, -hw - hookDepth);
+        s.lineTo(len + hw * 0.35, -hw * 0.2);
+        s.lineTo(len - hw * 0.2, hw * 0.85);
+        s.closePath();
+        const pinHole = new THREE.Path();
+        pinHole.absarc(0, 0, hw * 0.42, 0, Math.PI * 2, true);
+        s.holes.push(pinHole);
+        const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 12 });
+        g.translate(0, 0, -depth / 2);
+        return g;
+      }
+
+      /** Helical coil spring of unit height along +Y (scale.y to compress). */
+      function springGeometry(r = 0.07, turns = 6, wire = 0.009) {
+        const pts = [];
+        const N = turns * 20;
+        for (let k = 0; k <= N; k++) {
+          const a = (k / N) * turns * Math.PI * 2;
+          pts.push(new THREE.Vector3(Math.cos(a) * r, k / N, Math.sin(a) * r));
+        }
+        return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), N * 2, wire, 5);
+      }
+
+      /** Flat Archimedean torsion spiral in XY plane (seatbelt / clockwork retraction spring). */
+      function spiralSpringGeometry(innerR = 0.18, outerR = 0.72, turns = 3.5, wire = 0.024) {
+        const pts = [];
+        const N = Math.max(48, Math.round(turns * 36));
+        for (let k = 0; k <= N; k++) {
+          const u = k / N;
+          const a = u * turns * Math.PI * 2;
+          const rr = innerR + (outerR - innerR) * u;
+          pts.push(new THREE.Vector3(Math.cos(a) * rr, Math.sin(a) * rr, 0));
+        }
+        return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), N, wire, 6, false);
+      }
+
+      function lathe(pts, seg = 40) {
+        return new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
+      }
+
+      function arc(cx, cz, r, a0, a1, n = 48) {
+        return Array.from({ length: n + 1 }, (_, i) => {
+          const a = a0 + (a1 - a0) * (i / n);
+          return [cx + Math.cos(a) * r, cz + Math.sin(a) * r];
+        });
+      }
+
+      /** Mitred 2D profile [outward, height] swept along an XZ path [[x, z], ...]. */
+      function sweep(profile, path, { closed = false, y = 0 } = {}) {
+        const P = path.slice();
+        if (closed && P.length > 2) {
+          let area = 0;
+          for (let i = 0; i < P.length; i++) {
+            const [x0, z0] = P[i], [x1, z1] = P[(i + 1) % P.length];
+            area += x0 * z1 - x1 * z0;
+          }
+          if (area < 0) P.reverse();
+        }
+        const m = P.length, k = profile.length;
+        const dirs = [];
+        for (let i = 0; i < m; i++) {
+          const prev = P[(i - 1 + m) % m], cur = P[i], next = P[(i + 1) % m];
+          let tx = 0, tz = 0;
+          if (closed || i > 0) {
+            const dx = cur[0] - prev[0], dz = cur[1] - prev[1], l = Math.hypot(dx, dz) || 1;
+            tx += dx / l; tz += dz / l;
+          }
+          if (closed || i < m - 1) {
+            const dx = next[0] - cur[0], dz = next[1] - cur[1], l = Math.hypot(dx, dz) || 1;
+            tx += dx / l; tz += dz / l;
+          }
+          const tl = Math.hypot(tx, tz) || 1;
+          let nx = -tz / tl, nz = tx / tl;
+          let miter = 1;
+          if (closed || (i > 0 && i < m - 1)) {
+            const dx = next[0] - cur[0], dz = next[1] - cur[1], l = Math.hypot(dx, dz) || 1;
+            const dot = nx * (-dz / l) + nz * (dx / l);
+            miter = Math.min(2.4, 1 / Math.max(0.35, Math.abs(dot)));
+          }
+          dirs.push([nx * miter, nz * miter]);
+        }
+        const pos = [], idx = [];
+        const rings = closed ? m + 1 : m;
+        for (let i = 0; i < rings; i++) {
+          const pi = i % m;
+          const [px, pz] = P[pi], [nx, nz] = dirs[pi];
+          for (let j = 0; j < k; j++) {
+            const [out, hy] = profile[j];
+            pos.push(px + nx * out, y + hy, pz + nz * out);
+          }
+        }
+        for (let i = 0; i < rings - 1; i++) {
+          for (let j = 0; j < k - 1; j++) {
+            const a = i * k + j, b = (i + 1) * k + j, c = (i + 1) * k + j + 1, d = i * k + j + 1;
+            idx.push(a, b, c, a, c, d);
+          }
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.setIndex(idx);
+        g.computeVertexNormals();
+        return g;
+      }
+
+      function hull(pts) {
+        const sorted = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+        const lo = [], up = [];
+        for (const p of sorted) {
+          while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop();
+          lo.push(p);
+        }
+        for (let k = sorted.length - 1; k >= 0; k--) {
+          const p = sorted[k];
+          while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop();
+          up.push(p);
+        }
+        up.pop();
+        lo.pop();
+        return lo.concat(up);
+      }
+
+      // ---------- Flashes & flow streams ----------
+      let flashTex = null;
+      function flashTexture() {
+        if (flashTex) return flashTex;
+        const cv = document.createElement('canvas');
+        cv.width = cv.height = 128;
+        const x = cv.getContext('2d');
+        const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+        g.addColorStop(0, 'rgba(255,252,235,1)');
+        g.addColorStop(0.22, 'rgba(255,201,58,.95)');
+        g.addColorStop(0.6, 'rgba(229,72,47,.35)');
+        g.addColorStop(1, 'rgba(229,72,47,0)');
+        x.fillStyle = g;
+        x.fillRect(0, 0, 128, 128);
+        x.strokeStyle = 'rgba(229,72,47,.95)';
+        x.lineWidth = 3.5;
+        for (let k = 0; k < 8; k++) {
+          const a = (k * Math.PI) / 4, r = k % 2 ? 34 : 60;
+          x.beginPath();
+          x.moveTo(64, 64);
+          x.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r);
+          x.stroke();
+        }
+        flashTex = new THREE.CanvasTexture(cv);
+        flashTex.colorSpace = THREE.SRGBColorSpace;
+        return flashTex;
+      }
+
+      function flash(size = 0.001) {
+        const sp = new THREE.Sprite(
+          new THREE.SpriteMaterial({ map: flashTexture(), color: 0xffffff, transparent: true, depthWrite: false, depthTest: false })
+        );
+        sp.scale.setScalar(size);
+        sp.renderOrder = 5;
+        return sp;
+      }
+
+      const dotTex = (() => {
+        const cv = document.createElement('canvas');
+        cv.width = cv.height = 32;
+        const x = cv.getContext('2d');
+        x.fillStyle = '#fff';
+        x.beginPath();
+        x.arc(16, 16, 13, 0, Math.PI * 2);
+        x.fill();
+        return new THREE.CanvasTexture(cv);
+      })();
+      const tmp = new THREE.Vector3();
+      const rand = rng(42);
+
+      function stream(points, color, { count = 30, size = 6, parent = null } = {}) {
+        const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
+        const geo = new THREE.BufferGeometry().setAttribute(
+          'position',
+          new THREE.Float32BufferAttribute(new Float32Array(count * 3), 3)
+        );
+        const mat = new THREE.PointsMaterial({
+          color, size, sizeAttenuation: false, map: dotTex, alphaTest: 0.01,
+          transparent: true, opacity: 0, depthWrite: false,
+        });
+        const pts = new THREE.Points(geo, mat);
+        pts.renderOrder = 3;
+        if (parent) parent.add(pts);
+        const t = Array.from({ length: count }, (_, k) => (k + rand() * 0.6) / count);
+        const s = {
+          points: pts, curve, mat, t,
+          advance(dt) {
+            const pos = geo.attributes.position;
+            for (let k = 0; k < count; k++) {
+              t[k] = mod(t[k] + dt, 1);
+              curve.getPointAt(t[k], tmp);
+              pos.setXYZ(k, tmp.x, tmp.y, tmp.z);
+            }
+            pos.needsUpdate = true;
+          },
+        };
+        s.advance(0);
+        return s;
+      }
+
+      // ---------- Staged Exploder (from open-3d-skills/exploded-view) ----------
+      // Wrapping parts in a lightweight carrier Group lets pose() animate local
+      // rotations/positions seamlessly even while the mechanism is exploded!
+      const explodeEntries = [];
+      function explodable(obj, vec = [0, 0, 0], stage = 0) {
+        const carrier = new THREE.Group();
+        carrier.add(obj);
+        explodeEntries.push({
+          carrier,
+          vec: Array.isArray(vec) ? new THREE.Vector3(vec[0], vec[1], vec[2]) : vec.clone(),
+          stage: Number(stage) || 0,
+        });
+        return carrier;
+      }
+
+      function applyExplode(t) {
+        if (!explodeEntries.length) return;
+        const clamped = clamp01(t);
+        const stages = [...new Set(explodeEntries.map((e) => e.stage))].sort((a, b) => a - b);
+        const n = stages.length;
+        const w = n > 1 ? 2 / (n + 1) : 1;
+        for (const it of explodeEntries) {
+          const i = stages.indexOf(it.stage);
+          const start = n > 1 ? (i * w) / 2 : 0;
+          const k = smooth(0, 1, clamp01((clamped - start) / w));
+          it.carrier.position.copy(it.vec).multiplyScalar(k);
+        }
+      }
+
+      return {
+        THREE, renderer, scene, camera, controls, INK,
+        toon, M, lineMat, ghostLine, ghostFill, outlineMat,
+        part, ghost, ghostRings, markLine, inkRing, inkRingZ,
+        xCyl, yCyl, zCyl, aimX, aimZ, roundedBox,
+        gearGeometry, ratchetGeometry, pawlGeometry,
+        springGeometry, spiralSpringGeometry, lathe, sweep, arc, hull,
+        flash, flashTexture, stream,
+        explodable, applyExplode, _explodeEntries: explodeEntries,
+        D2R, mod, clamp01, smooth, HUES, rng,
+      };
+    }
+
+    // =========================================================================
+    // 3. INTERACTIVE BLUEPRINT SHELL (Live Figure <-> Sheet Switching)
+    // =========================================================================
+    const ICON = {
+      prev: '<svg viewBox="0 0 24 24"><path d="M6 5v14M19 5 9 12l10 7z"/></svg>',
+      next: '<svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z"/></svg>',
+      pause: '<svg viewBox="0 0 24 24" class="i-pause"><path d="M8 5v14M16 5v14"/></svg>',
+      play: '<svg viewBox="0 0 24 24" class="i-play"><path d="M7 5l12 7-12 7z"/></svg>',
+    };
+    const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
+    const speedLabel = (s) => (s === 1 ? '1x' : `1/${s}`);
+
+    function createBlueprint(mech) {
+      const rootEl = document.getElementById('kb-root');
+      const stageEl = document.getElementById('stage');
+      const hudEl = document.getElementById('kb-hud');
+      const calloutLayer = document.getElementById('callouts');
+      const leaderSvg = document.getElementById('leaders');
+      const SVGNS = 'http://www.w3.org/2000/svg';
+
+      const N = Math.max(1, mech.instances?.count || 1);
+      const INST_LABEL = mech.instances?.label || 'Unit';
+      const INST_SHORT = mech.instances?.short || INST_LABEL;
+      const INST_OFFSETS = mech.instances?.offset || [0];
+      const CYCLE = Number(mech.cycle) > 0 ? Number(mech.cycle) : 360;
+      const EPS = CYCLE / 180;
+      const P = mech.phases || [{ name: 'Cycle', nick: 'run', list: 'Run', short: 'RUN', key: 'Cycle', color: HUES.blue, text: '' }];
+      const D = mech.driver || {
+        inputLabel: 'Speed',
+        input: 0.35,
+        target: (x) => 20 + 80 * x,
+        degPerSec: (r) => (r / 60) * 360,
+      };
+      const SPEEDS = (Array.isArray(mech.speeds) && mech.speeds.length) ? mech.speeds : [4, 2, 1];
+      const V = mech.view || { target: [0, 0, 0], dir: [2, 1.5, 4], radius: 3.5, box: [[-2, -2, -2], [2, 2, 2]] };
+
+      document.documentElement.style.setProperty('--n-phases', P.length);
+      P.forEach((p, k) => document.documentElement.style.setProperty(`--ph${k}`, p.color || HUES.blue));
+      if (mech.meta?.pageTitle) document.title = mech.meta.pageTitle;
+
+      // Pick initial layout: figure in inline narrow chat cards, sheet in wide/fullscreen unless pinned
+      const q = new URLSearchParams(location.search);
+      const isInline = window.self !== window.top;
+      const cfgLayout = q.get('layout') || BLUEPRINT_CONFIG.defaultLayout || 'auto';
+      let layoutName = (cfgLayout === 'sheet' || cfgLayout === 'figure')
+        ? cfgLayout
+        : (isInline && rootEl.clientWidth < 1120 ? 'figure' : (mech.meta?.layout || 'sheet'));
+
+      const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const layers = { callouts: true, orbit: false };
+      (mech.layers || []).forEach((l) => { layers[l.key] = l.on !== false; });
+
+      const state = {
+        theta: mech.start ?? 0,
+        playing: !reduceMotion,
+        input: D.input ?? 0.35,
+        rate: D.start ?? D.target(D.input ?? 0.35),
+        slow: mech.speed ?? SPEEDS[1] ?? SPEEDS[0],
+        focus: 0,
+        tween: null,
+        scrubbing: false,
+        explode: 0,
+        explodeTarget: 0,
+        phi: new Array(N).fill(0),
+        layers,
+        mech: {},
+      };
+
+      const bounds = () => (mech.bounds ? mech.bounds(state) : P.map((_, k) => (k * CYCLE) / P.length));
+      const phaseSpan = (b, s) => {
+        const nextB = s + 1 < b.length ? b[s + 1] : b[0] + CYCLE;
+        const raw = nextB - b[s];
+        return raw <= 0.01 ? 0 : (raw > CYCLE ? mod(raw, CYCLE) : raw);
+      };
+      const phaseOf = (phi, b = bounds()) => {
+        let k = 0;
+        for (let j = 0; j < b.length; j++) {
+          if (phaseSpan(b, j) > 0.01 && phi >= b[j]) k = j;
+        }
+        return k;
+      };
+      const phiOf = (i, theta = state.theta) => mod(theta - (INST_OFFSETS[i] ?? 0), CYCLE);
+      const api = { state, phaseOf, phiOf, bounds, cycle: CYCLE };
+
+      // Build 3D scene ONCE
+      const kit = makeKit(document.getElementById('gl'));
+      const { renderer, scene, camera, controls } = kit;
+      const TARGET = new THREE.Vector3(...(V.target || [0, 0, 0]));
+      const VIEW_DIR = new THREE.Vector3(...(V.dir || [2, 1.5, 4])).normalize();
+      controls.target.copy(TARGET);
+      controls.minDistance = V.minDist ?? 3.5;
+      controls.maxDistance = V.maxDist ?? 42;
+
+      const model = mech.build(kit, api);
+      if (model.root && !model.root.parent) scene.add(model.root);
+      const hasExplode = kit._explodeEntries.length > 0;
+      for (let i = 0; i < N; i++) state.phi[i] = phiOf(i);
+      model.pose(state.theta, 0, state);
+
+      // Callout DOM + SVG leaders (created once, re-laid out every frame)
+      const CALLOUTS = model.callouts || [];
+      let activeCalloutN = null;
+      CALLOUTS.forEach((c) => {
+        c.el = h(`<div class="callout"><span class="bn">${esc(c.n)}</span><span class="nm">${esc(c.name)}</span></div>`);
+        c.el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          activeCalloutN = activeCalloutN === c.n ? null : c.n;
+          CALLOUTS.forEach((item) => item.el.classList.toggle('active', item.n === activeCalloutN));
+        });
+        calloutLayer.appendChild(c.el);
+        c.line = document.createElementNS(SVGNS, 'polyline');
+        c.line.setAttribute('fill', 'none');
+        c.line.setAttribute('stroke', 'rgba(22,27,38,.62)');
+        c.line.setAttribute('stroke-width', '1');
+        leaderSvg.appendChild(c.line);
+        c.dot = document.createElementNS(SVGNS, 'circle');
+        c.dot.setAttribute('r', '2.5');
+        c.dot.setAttribute('fill', INK_HEX);
+        leaderSvg.appendChild(c.dot);
+      });
+
+      const cv3 = new THREE.Vector3();
+      const tv = new THREE.Vector3();
+      const BOX = [];
+      const [bmin, bmax] = V.box || [[-2, -2, -2], [2, 2, 2]];
+      for (const x of [bmin[0], bmax[0]])
+        for (const y of [bmin[1], bmax[1]])
+          for (const z of [bmin[2], bmax[2]])
+            BOX.push(new THREE.Vector3(x, y, z));
+      const toScreen = (v, W, H) => [(v.x * 0.5 + 0.5) * W, (-v.y * 0.5 + 0.5) * H];
+
+      // Instance tags (rebuilt when layout changes)
+      let tags = [];
+      let tagLines = [];
+      function rebuildInstanceTags(isFigure) {
+        tags.forEach((el) => el.remove());
+        tagLines.forEach((ln) => ln.remove());
+        tags = [];
+        tagLines = [];
+        if (N > 1 && model.tagAnchor) {
+          for (let i = 0; i < N; i++) {
+            const el = isFigure
+              ? h(`<button class="itag" type="button">${esc(INST_SHORT)} ${i + 1}</button>`)
+              : h(`<div class="callout cyltag"><span class="bn">${i + 1}</span></div>`);
+            el.addEventListener('click', () => setFocus(i));
+            stageEl.appendChild(el);
+            tags.push(el);
+            if (isFigure) {
+              const ln = document.createElementNS(SVGNS, 'line');
+              ln.setAttribute('stroke', 'rgba(22,27,38,.55)');
+              ln.setAttribute('stroke-width', '1');
+              ln.setAttribute('stroke-dasharray', '3 3');
+              leaderSvg.appendChild(ln);
+              tagLines.push(ln);
+            }
+          }
+        }
+      }
+
+      // Live HUD handles (rebound on mountHud)
+      let playBtn = null;
+      let phaseListEls = [];
+      let readoutEls = [];
+      let needle = null;
+      let chart = null, cctx = null, chartW = 0, chartH = 0;
+      let plot = null, pctx = null;
+      let plotMax = mech.plot?.yMin ?? 1;
+      let shownPhase = -1;
+      let scrubWasPlaying = false;
+      const GUT = 52;
+      const A0 = -210, A1 = 30;
+      const G = mech.gauge;
+      const PL = mech.plot;
+      const gPt = (v, r) => {
+        const a = (A0 + (A1 - A0) * clamp01(v / G.max)) * D2R;
+        return [100 + r * Math.cos(a), 100 + r * Math.sin(a)];
+      };
+
+      const $ = (id) => document.getElementById(id);
+
+      function setPlaying(p) {
+        state.playing = p;
+        if (playBtn) {
+          playBtn.classList.toggle('paused', !p);
+          playBtn.setAttribute('aria-label', p ? 'Pause' : 'Play');
+        }
+      }
+
+      function jumpTo(phiTarget, dir = 0) {
+        const cur = state.phi[state.focus];
+        let d = mod(phiTarget - cur, CYCLE);
+        if (dir < 0 && d > 0) d -= CYCLE;
+        else if (dir === 0 && d > CYCLE / 2) d -= CYCLE;
+        state.tween = { from: state.theta, to: state.theta + d, t: 0, dur: 0.45 + (Math.abs(d) / CYCLE) * 0.8 };
+        setPlaying(false);
+      }
+
+      function stepPhase(dir) {
+        const b = bounds(), phi = state.phi[state.focus], k = phaseOf(phi, b);
+        const active = b.map((_, idx) => idx).filter((idx) => phaseSpan(b, idx) > 0.01);
+        if (!active.length) return;
+        const pos = Math.max(0, active.indexOf(k));
+        if (dir > 0) {
+          const nextIdx = active[(pos + 1) % active.length];
+          jumpTo(b[nextIdx] + Math.min(EPS, phaseSpan(b, nextIdx) * 0.25), 1);
+        } else {
+          const into = mod(phi - b[k], CYCLE);
+          const targetIdx = into > (CYCLE / 24) ? k : active[(pos - 1 + active.length) % active.length];
+          jumpTo(b[targetIdx] + Math.min(EPS, phaseSpan(b, targetIdx) * 0.25), -1);
+        }
+      }
+
+      function setFocus(i) {
+        state.focus = i;
+        hudEl.querySelectorAll('#focusSeg button').forEach((x) => x.classList.toggle('on', +x.dataset.c === i));
+        for (const id of ['plotInst', 'chipInst']) {
+          const el = $(id);
+          if (el) el.textContent = i + 1;
+        }
+        shownPhase = -1;
+        model.focusChanged?.(i, state);
+      }
+
+      function applyLayers() {
+        for (const l of mech.layers || []) model.setLayer?.(l.key, layers[l.key]);
+        stageEl.classList.toggle('no-callouts', !layers.callouts);
+        controls.autoRotate = layers.orbit;
+      }
+
+      function exportPng() {
+        renderer.render(scene, camera);
+        const w = renderer.domElement.width, hh = renderer.domElement.height;
+        const out = document.createElement('canvas');
+        out.width = w;
+        out.height = hh;
+        const ctx = out.getContext('2d');
+        ctx.fillStyle = PAPER_HEX;
+        ctx.fillRect(0, 0, w, hh);
+        ctx.drawImage(renderer.domElement, 0, 0);
+        const a = document.createElement('a');
+        a.download = BLUEPRINT_CONFIG.exportFilename || `${mech.id || 'blueprint'}.png`;
+        a.href = out.toDataURL('image/png');
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+
+      function mountHud(mode) {
+        layoutName = mode;
+        const isFigure = mode === 'figure';
+        rootEl.dataset.layout = mode;
+        shownPhase = -1;
+
+        const m = mech.meta || {};
+        const layerBtns = [
+          ...(mech.layers || []),
+          { key: 'callouts', label: 'Labels', on: layers.callouts },
+          { key: 'orbit', label: 'Orbit', on: layers.orbit },
+        ].map((l) => {
+          const isOn = layers[l.key] !== false;
+          return `<button class="tog${isOn ? ' on' : ''}" data-layer="${esc(l.key)}" aria-pressed="${isOn}" type="button">${esc(l.label)}</button>`;
+        }).join('');
+
+        const modeToggle = `<button class="mode-btn" id="modeToggleBtn" type="button" title="Switch layout (S)">${isFigure ? 'Sheet View' : 'Figure View'}</button>`;
+        const pngBtn = `<button class="mode-btn" id="exportPngBtn" type="button" title="Save snapshot">PNG</button>`;
+        const explodeBtn = hasExplode
+          ? `<button class="act${state.explodeTarget > 0.5 ? ' on' : ''}" id="explodeBtn" type="button" title="Toggle exploded view (E)">Explode</button>`
+          : '';
+        const speeds = SPEEDS.map((s) => `<button data-s="${s}" type="button"${s === state.slow ? ' class="on"' : ''}>${speedLabel(s)}</button>`).join('');
+        const focusSeg = N > 1
+          ? `<div class="seg seg-mini" id="focusSeg" role="group" aria-label="Follow ${esc(INST_LABEL)}">${Array.from({ length: N }, (_, i) => `<button data-c="${i}" type="button"${i === state.focus ? ' class="on"' : ''}>${i + 1}</button>`).join('')}</div>`
+          : '';
+        const transport = `<div class="transport">
+            <button class="tbtn" id="prevBtn" type="button" title="Previous phase (Left arrow)" aria-label="Previous phase">${ICON.prev}</button>
+            <button class="tbtn play" id="playBtn" type="button" title="Play/Pause (Space)" aria-label="Pause">${ICON.pause}${ICON.play}</button>
+            <button class="tbtn" id="nextBtn" type="button" title="Next phase (Right arrow)" aria-label="Next phase">${ICON.next}</button>
+          </div>`;
+        const actionsHtml = [
+          explodeBtn,
+          ...(mech.actions || []).map((a, k) => {
+            const isActOn = typeof a.active === 'function' && a.active(state);
+            return `<button class="act${isActOn ? ' on' : ''}" id="act${k}" type="button">${esc(a.label)}</button>`;
+          }),
+        ].filter(Boolean).join('');
+
+        if (isFigure) {
+          hudEl.innerHTML = `
+            <div class="fig-card" aria-hidden="true"></div>
+            <main class="fig">
+              <header class="fig-head">
+                <div class="status">
+                  <div><b id="statusSpeed">Shown at ${speedLabel(state.slow)} speed</b> &middot; <span id="statusPlay">running</span></div>
+                  <div class="chip"><span>${esc(N > 1 ? `${INST_SHORT} ` : '')}</span>${N > 1 ? `<span id="chipInst">${state.focus + 1}</span> &middot; ` : ''}<b id="chipPhase">${esc(P[0].name)}</b></div>
+                  <p class="fig-phase-blurb" id="figBlurb"></p>
+                </div>
+                <div class="fig-title">
+                  <h1>${m.title || 'Interactive 3D Blueprint'}</h1>
+                  <div class="toggles" role="group" aria-label="Layers">${layerBtns}${modeToggle}${pngBtn}</div>
+                </div>
+              </header>
+              <footer class="fig-foot">
+                ${transport}
+                <div class="seg" id="slowSeg" role="group" aria-label="Speed">${speeds}</div>
+                <div class="ctrl ctrl-inline">
+                  <label for="drive">${esc(D.inputLabel || 'Drive')}</label>
+                  <input type="range" id="drive" min="0" max="100">
+                  <span id="driveVal"></span>
+                </div>
+                ${actionsHtml ? `<div class="acts">${actionsHtml}</div>` : ''}
+                ${focusSeg}
+                <span class="orbit-hint">Drag to orbit</span>
+              </footer>
+            </main>`;
+        } else {
+          const zones = (n, isAlpha) => Array.from({ length: n }, (_, i) => `<span>${isAlpha ? String.fromCharCode(65 + i) : i + 1}</span>`).join('');
+          hudEl.innerHTML = `
+            <div class="sheet-frame" aria-hidden="true">
+              <div class="zones zones-top">${zones(8)}</div>
+              <div class="zones zones-bottom">${zones(8)}</div>
+              <div class="zones zones-left">${zones(5, true)}</div>
+              <div class="zones zones-right">${zones(5, true)}</div>
+            </div>
+            <main class="layout">
+              <header class="topbar">
+                <div class="fig-tag"><b>${esc(m.fig || 'Fig. 01')}</b><span>${esc(m.caption || '')}</span></div>
+                <div class="toggles" role="group" aria-label="Layers"><span class="lbl">Show</span>${layerBtns}${modeToggle}${pngBtn}</div>
+              </header>
+              <section class="masthead">
+                <h1>${m.title || 'Interactive 3D Blueprint'}</h1>
+                ${m.lede ? `<p class="lede">${esc(m.lede)}</p>` : ''}
+              </section>
+              <section class="block phase-panel" aria-live="polite">
+                <div class="block-head"><span class="ph-n">A</span><span>${esc(INST_LABEL)}</span>${focusSeg}</div>
+                <div class="phase-now">
+                  <div class="phase-num" id="phaseNum">01</div>
+                  <div>
+                    <div class="phase-name" id="phaseName">${esc(P[0].name)}</div>
+                    <div class="phase-nick" id="phaseNick"></div>
+                  </div>
+                </div>
+                <p class="phase-text" id="phaseText"></p>
+                <ol class="phase-list" id="phaseList" style="grid-template-columns: repeat(${P.length}, 1fr)">
+                  ${P.map((p, k) => `<li data-s="${k}" title="${esc(p.name)}"><i style="background:${p.color || HUES.blue}"></i>${esc(p.list || p.nick || p.name)}</li>`).join('')}
+                </ol>
+                <dl class="readout" id="readout"></dl>
+              </section>
+              <section class="block instr-panel">
+                <div class="block-head"><span class="ph-n">B</span><span>Instruments</span></div>
+                ${G ? `<div class="gauge-wrap"><svg class="gauge" id="gauge" viewBox="0 0 200 148"></svg><div class="gauge-read"><b id="gaugeVal"></b><span>${esc(G.unit || '')}</span></div></div>` : ''}
+                <div class="ctrl">
+                  <div class="ctrl-row"><label for="drive">${esc(D.inputLabel || 'Drive')}</label><span id="driveVal"></span></div>
+                  <input type="range" id="drive" min="0" max="100">
+                  ${D.inputHint ? `<p class="hint">${esc(D.inputHint)}</p>` : ''}
+                </div>
+                <div class="ctrl">
+                  <div class="ctrl-row"><label>Slow motion</label><span id="slowVal">${speedLabel(state.slow)} speed</span></div>
+                  <div class="seg seg-wide" id="slowSeg">${speeds}</div>
+                </div>
+                ${PL ? `<div class="plot-box"><div class="plot-head"><span>${esc(PL.label || 'Cycle Loop')}</span>${N > 1 ? `<span class="plot-sub">${esc(INST_SHORT.toLowerCase())} <b id="plotInst">${state.focus + 1}</b></span>` : ''}</div><canvas id="plot" width="560" height="250"></canvas></div>` : ''}
+                ${actionsHtml ? transport.replace('</div>', `<span class="acts">${actionsHtml}</span></div>`) : transport}
+                <div class="title-block" aria-label="Drawing information">
+                  <div class="tb-main"><span>Title</span><b>${esc(m.titleBlock?.title || m.pageTitle || 'Mechanism')}</b></div>
+                  <div class="tb-grid">
+                    <div><span>Dwg no.</span><b>${esc(m.titleBlock?.dwg || 'KB-01-001')}</b></div>
+                    <div><span>Scale</span><b>${esc(m.titleBlock?.scale || 'NTS')}</b></div>
+                    <div><span>Sheet</span><b>1 / 1</b></div>
+                  </div>
+                </div>
+              </section>
+              <section class="block chart-panel" style="--rows:${N}">
+                <div class="block-head">
+                  <span class="ph-n">C</span>
+                  <span>${esc(mech.chart?.label || 'Cycle chart')}</span>
+                  <ul class="key" aria-label="Key">${P.map((p) => `<li><i style="background:${p.color || HUES.blue}"></i>${esc(p.key || p.name)}</li>`).join('')}</ul>
+                </div>
+                <canvas id="chart"></canvas>
+                ${mech.chart?.note ? `<p class="chart-note">${esc(mech.chart.note)}</p>` : ''}
+              </section>
+            </main>`;
+        }
+
+        // Put fig-card behind stage if in figure mode (always clear prior card first)
+        const staleCard = rootEl.querySelector(':scope > .fig-card');
+        if (staleCard) staleCard.remove();
+        const cardEl = hudEl.querySelector('.fig-card');
+        if (cardEl) rootEl.insertBefore(cardEl, stageEl);
+
+        // Bind controls
+        playBtn = $('playBtn');
+        setPlaying(state.playing);
+        playBtn.addEventListener('click', () => { state.tween = null; setPlaying(!state.playing); });
+        $('nextBtn').addEventListener('click', () => stepPhase(1));
+        $('prevBtn').addEventListener('click', () => stepPhase(-1));
+
+        $('modeToggleBtn').addEventListener('click', () => {
+          mountHud(layoutName === 'figure' ? 'sheet' : 'figure');
+          layout();
+        });
+        $('exportPngBtn').addEventListener('click', exportPng);
+
+        const exBtn = $('explodeBtn');
+        if (exBtn) {
+          exBtn.addEventListener('click', () => {
+            state.explodeTarget = state.explodeTarget > 0.5 ? 0 : 1;
+            exBtn.classList.toggle('on', state.explodeTarget > 0.5);
+          });
+        }
+
+        phaseListEls = [...hudEl.querySelectorAll('#phaseList li')];
+        phaseListEls.forEach((li) => {
+          li.tabIndex = 0;
+          const go = () => {
+            const idx = +li.dataset.s;
+            const b = bounds();
+            const sp = phaseSpan(b, idx);
+            if (sp > 0.01) jumpTo(b[idx] + Math.min(EPS, sp * 0.25));
+          };
+          li.addEventListener('click', go);
+          li.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+        });
+
+        hudEl.querySelectorAll('#focusSeg button').forEach((b) =>
+          b.addEventListener('click', () => setFocus(+b.dataset.c))
+        );
+
+        const drive = $('drive');
+        const setInput = () => {
+          state.input = drive.value / 100;
+          $('driveVal').textContent = D.inputFormat ? D.inputFormat(state.input) : `${drive.value}%`;
+          drive.style.setProperty('--fill', `${drive.value}%`);
+        };
+        drive.value = Math.round(state.input * 100);
+        drive.addEventListener('input', setInput);
+        setInput();
+
+        hudEl.querySelectorAll('#slowSeg button').forEach((b) => {
+          b.addEventListener('click', () => {
+            state.slow = +b.dataset.s;
+            hudEl.querySelectorAll('#slowSeg button').forEach((x) => x.classList.toggle('on', x === b));
+            const sv = $('slowVal');
+            if (sv) sv.textContent = `${speedLabel(state.slow)} speed`;
+          });
+        });
+
+        (mech.actions || []).forEach((a, k) => {
+          const b = $(`act${k}`);
+          if (b) b.addEventListener('click', () => a.run(state, api));
+        });
+
+        hudEl.querySelectorAll('.tog').forEach((b) => {
+          b.addEventListener('click', () => {
+            const k = b.dataset.layer;
+            layers[k] = !layers[k];
+            b.classList.toggle('on', layers[k]);
+            b.setAttribute('aria-pressed', String(layers[k]));
+            applyLayers();
+          });
+        });
+
+        // Build readouts
+        const roBox = $('readout');
+        readoutEls = (model.readouts || []).map((r) => {
+          if (!roBox) return null;
+          const row = h(`<div><dt>${esc(r.label)}</dt><dd></dd></div>`);
+          roBox.appendChild(row);
+          return row.lastChild;
+        });
+
+        // Build SVG gauge
+        needle = null;
+        if ($('gauge') && G) {
+          let s = '';
+          if (G.red != null) {
+            const [rx0, ry0] = gPt(G.red, 88), [rx1, ry1] = gPt(G.max, 88);
+            const big = ((G.max - G.red) / G.max) * 240 > 180 ? 1 : 0;
+            s += `<path d="M${rx0} ${ry0} A88 88 0 ${big} 1 ${rx1} ${ry1}" fill="none" stroke="#e5482f" stroke-width="4"/>`;
+          }
+          const [ax0, ay0] = gPt(0, 92), [ax1, ay1] = gPt(G.max, 92);
+          s += `<path d="M${ax0} ${ay0} A92 92 0 1 1 ${ax1} ${ay1}" fill="none" stroke="rgba(22,27,38,.6)" stroke-width="1"/>`;
+          const minor = G.minor || G.max / 20;
+          const major = G.major || G.max / 5;
+          for (let v = 0; v <= G.max + 1e-6; v += minor) {
+            const isMaj = Math.abs(v / major - Math.round(v / major)) < 1e-4;
+            const [x0, y0] = gPt(v, isMaj ? 78 : 83), [x1, y1] = gPt(v, 91);
+            s += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${G.red != null && v >= G.red ? '#e5482f' : INK_HEX}" stroke-width="${isMaj ? 1.6 : 0.8}"/>`;
+            if (isMaj) {
+              const [tx, ty] = gPt(v, 66);
+              s += `<text x="${tx}" y="${ty + 3.5}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="rgba(22,27,38,.8)">${G.tick ? G.tick(v) : Math.round(v * 10) / 10}</text>`;
+            }
+          }
+          s += `<text x="100" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7" letter-spacing="1.2" fill="rgba(22,27,38,.45)">${esc(G.label || '')}</text>`;
+          s += `<g id="needle"><line x1="100" y1="100" x2="100" y2="22" stroke="#e5482f" stroke-width="2" stroke-linecap="round"/><line x1="100" y1="100" x2="100" y2="114" stroke="#e5482f" stroke-width="2.2"/></g>`;
+          s += `<circle cx="100" cy="100" r="6" fill="${PAPER_HEX}" stroke="${INK_HEX}" stroke-width="1.3"/>`;
+          $('gauge').innerHTML = s;
+          needle = $('gauge').querySelector('#needle');
+        }
+
+        // Bind cycle chart scrubbing
+        chart = $('chart');
+        cctx = chart ? chart.getContext('2d') : null;
+        plot = $('plot');
+        pctx = plot ? plot.getContext('2d') : null;
+        if (chart) {
+          const scrubAt = (e) => {
+            const r = chart.getBoundingClientRect();
+            const deg = clamp01((e.clientX - r.left - GUT) / Math.max(1, r.width - GUT - 6)) * CYCLE;
+            let d = deg - mod(state.theta, CYCLE);
+            if (d > CYCLE / 2) d -= CYCLE;
+            if (d < -CYCLE / 2) d += CYCLE;
+            state.theta += d;
+          };
+          chart.addEventListener('pointerdown', (e) => {
+            const r = chart.getBoundingClientRect();
+            if (e.clientX - r.left < GUT) {
+              const row = Math.floor((e.clientY - r.top - 4) / ((r.height - 20) / N));
+              if (row >= 0 && row < N) setFocus(row);
+              return;
+            }
+            chart.setPointerCapture(e.pointerId);
+            state.scrubbing = true;
+            state.tween = null;
+            scrubWasPlaying = state.playing;
+            setPlaying(false);
+            scrubAt(e);
+          });
+          chart.addEventListener('pointermove', (e) => { if (state.scrubbing) scrubAt(e); });
+          const endScrub = () => {
+            if (!state.scrubbing) return;
+            state.scrubbing = false;
+            if (scrubWasPlaying) setPlaying(true);
+          };
+          chart.addEventListener('pointerup', endScrub);
+          chart.addEventListener('pointercancel', endScrub);
+        }
+
+        rebuildInstanceTags(isFigure);
+        applyLayers();
+      }
+
+      // Keyboard shortcuts
+      addEventListener('keydown', (e) => {
+        if (e.target && e.target.closest && e.target.closest('input, button, [tabindex], select')) return;
+        if (e.code === 'Space') { e.preventDefault(); state.tween = null; setPlaying(!state.playing); }
+        else if (e.key === 'ArrowRight') stepPhase(1);
+        else if (e.key === 'ArrowLeft') stepPhase(-1);
+        else if (e.key === 's' || e.key === 'S') { mountHud(layoutName === 'figure' ? 'sheet' : 'figure'); layout(); }
+        else if ((e.key === 'e' || e.key === 'E') && hasExplode) {
+          state.explodeTarget = state.explodeTarget > 0.5 ? 0 : 1;
+          const b = $('explodeBtn');
+          if (b) b.classList.toggle('on', state.explodeTarget > 0.5);
+        } else if (e.key === 'l' || e.key === 'L') {
+          layers.callouts = !layers.callouts;
+          const b = hudEl.querySelector('.tog[data-layer="callouts"]');
+          if (b) { b.classList.toggle('on', layers.callouts); b.setAttribute('aria-pressed', String(layers.callouts)); }
+          applyLayers();
+        }
+      });
+
+      // ---------- Charts & Panel Updates ----------
+      function sizeCharts() {
+        if (chart && cctx) {
+          const r = chart.getBoundingClientRect();
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          chartW = r.width;
+          chartH = r.height;
+          if (chartW > 0 && chartH > 0) {
+            chart.width = Math.round(r.width * dpr);
+            chart.height = Math.round(r.height * dpr);
+            cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          }
+        }
+        if (plot) {
+          const pr = plot.getBoundingClientRect();
+          if (pr.width > 0 && pr.height > 0) {
+            plot.width = Math.round(pr.width * 2);
+            plot.height = Math.round(pr.height * 2);
+          }
+        }
+      }
+
+      function drawChart() {
+        if (!cctx || !chartW) return;
+        const W = chartW, H = chartH, ctx = cctx;
+        ctx.clearRect(0, 0, W, H);
+        const top = 4, axisH = 16, rowH = (H - top - axisH) / N;
+        const xOf = (deg) => GUT + (W - GUT - 6) * (deg / CYCLE);
+        const b = bounds();
+        ctx.font = '500 10px JetBrains Mono, monospace';
+        ctx.textBaseline = 'middle';
+        for (let i = 0; i < N; i++) {
+          const y = top + i * rowH;
+          const focus = i === state.focus;
+          const off = INST_OFFSETS[i] ?? 0;
+          ctx.fillStyle = focus ? INK_HEX : 'rgba(22,27,38,.5)';
+          ctx.fillText(N > 1 ? `${INST_SHORT.toUpperCase()} ${i + 1}` : INST_SHORT.toUpperCase(), 4, y + rowH / 2);
+          for (let s = 0; s < P.length; s++) {
+            const len = phaseSpan(b, s);
+            if (len <= 0.01) continue;
+            const start = mod(off + b[s], CYCLE);
+            const segs = start + len > CYCLE ? [[start, CYCLE], [0, start + len - CYCLE]] : [[start, start + len]];
+            segs.forEach(([a, z]) => {
+              const x0 = xOf(a), x1 = xOf(z);
+              ctx.fillStyle = P[s].color || HUES.blue;
+              ctx.globalAlpha = focus ? 0.92 : 0.28;
+              ctx.fillRect(x0 + 1, y + 3, Math.max(0, x1 - x0 - 2), rowH - 6);
+              ctx.globalAlpha = 1;
+              const lbl = P[s].short || P[s].nick || '';
+              if (lbl && x1 - x0 > ctx.measureText(lbl).width + 12) {
+                ctx.fillStyle = focus ? '#ffffff' : 'rgba(22,27,38,.6)';
+                ctx.fillText(lbl, x0 + 6, y + rowH / 2 + 0.5);
+              }
+            });
+          }
+          for (const mk of mech.chart?.markers || []) {
+            const at = typeof mk.at === 'function' ? mk.at(state) : mk.at;
+            if (!Number.isFinite(at)) continue;
+            const sx = xOf(mod(off + at, CYCLE));
+            ctx.strokeStyle = focus ? '#ffffff' : INK_HEX;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            if (mk.kind === 'spark') {
+              ctx.moveTo(sx - 3, y + 5);
+              ctx.lineTo(sx + 1, y + rowH / 2);
+              ctx.lineTo(sx - 2, y + rowH / 2);
+              ctx.lineTo(sx + 2, y + rowH - 5);
+            } else {
+              ctx.moveTo(sx, y + 4);
+              ctx.lineTo(sx, y + rowH - 4);
+            }
+            ctx.stroke();
+          }
+        }
+        ctx.strokeStyle = 'rgba(22,27,38,.4)';
+        ctx.lineWidth = 1;
+        ctx.fillStyle = 'rgba(22,27,38,.5)';
+        ctx.textAlign = 'center';
+        const step = CYCLE / 8;
+        for (let d = 0; d <= CYCLE + 1e-6; d += step) {
+          const x = xOf(d);
+          ctx.beginPath();
+          ctx.moveTo(x, H - axisH);
+          ctx.lineTo(x, H - axisH + 4);
+          ctx.stroke();
+          if (W > 460 || Math.round(d / step) % 2 === 0) {
+            ctx.fillText(`${Math.round(d)}°`, Math.min(Math.max(x, GUT + 10), W - 16), H - 6);
+          }
+        }
+        ctx.textAlign = 'left';
+        const px = xOf(mod(state.theta, CYCLE));
+        ctx.strokeStyle = INK_HEX;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(px, 0);
+        ctx.lineTo(px, H - axisH);
+        ctx.stroke();
+        ctx.fillStyle = INK_HEX;
+        ctx.beginPath();
+        ctx.moveTo(px - 5, 0);
+        ctx.lineTo(px + 5, 0);
+        ctx.lineTo(px, 6);
+        ctx.fill();
+      }
+
+      function drawPlot() {
+        if (!pctx || !PL || !plot.width) return;
+        const ctx = pctx, W = plot.width, H = plot.height;
+        ctx.clearRect(0, 0, W, H);
+        const padL = 56, padB = 40, padT = 14, padR = 14;
+        let peak = 0;
+        for (let phi = 0; phi < CYCLE; phi += CYCLE / 120) {
+          const yv = PL.y(phi, state);
+          if (Number.isFinite(yv)) peak = Math.max(peak, yv);
+        }
+        plotMax += (Math.max(PL.yMin ?? 1, peak * 1.15) - plotMax) * 0.1;
+        const X = (v) => padL + (W - padL - padR) * clamp01(v);
+        const Y = (p) => H - padB - (H - padB - padT) * clamp01(p / plotMax);
+
+        ctx.strokeStyle = 'rgba(22,27,38,.14)';
+        ctx.lineWidth = 1;
+        for (let k = 0; k <= 4; k++) {
+          const y = padT + ((H - padB - padT) * k) / 4;
+          ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(22,27,38,.6)';
+        ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, H - padB); ctx.lineTo(W - padR, H - padB); ctx.stroke();
+
+        ctx.fillStyle = 'rgba(22,27,38,.55)';
+        ctx.font = '500 18px JetBrains Mono, monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(plotMax >= 10 ? `${Math.round(plotMax)}` : plotMax.toFixed(1), padL - 8, padT + 6);
+        ctx.fillText('0', padL - 8, H - padB + 2);
+        ctx.save();
+        ctx.translate(17, (H - padB + padT) / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.textAlign = 'center';
+        ctx.fillText(PL.yUnit || '', 0, 0);
+        ctx.restore();
+        const [xl, xm, xr] = PL.xTicks || ['0%', 'cycle', '100%'];
+        ctx.textAlign = 'left'; ctx.fillText(xl, padL + 4, H - 12);
+        ctx.textAlign = 'right'; ctx.fillText(xr, W - padR, H - 12);
+        ctx.textAlign = 'center'; ctx.fillText(xm, (padL + W) / 2, H - 12);
+
+        ctx.lineWidth = 3;
+        ctx.lineJoin = 'round';
+        const b = bounds();
+        for (let s = 0; s < P.length; s++) {
+          const a = b[s];
+          const len = phaseSpan(b, s);
+          if (len <= 0.01) continue;
+          ctx.strokeStyle = P[s].color || HUES.blue;
+          ctx.beginPath();
+          const steps = Math.max(4, Math.ceil(len / (CYCLE / 240)));
+          for (let k = 0; k <= steps; k++) {
+            let phi = a + (len * k) / steps;
+            if (phi > CYCLE) phi -= CYCLE;
+            const px = X(PL.x(phi, state)), py = Y(PL.y(phi, state));
+            k === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        }
+        const curPhi = state.phi[state.focus];
+        const dx = X(PL.x(curPhi, state)), dy = Y(PL.y(curPhi, state));
+        ctx.fillStyle = PAPER_HEX;
+        ctx.strokeStyle = INK_HEX;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(dx, dy, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+
+      function updatePanel() {
+        const i = state.focus, phi = state.phi[i], s = phaseOf(phi);
+        if (s !== shownPhase) {
+          shownPhase = s;
+          const d = P[s] || P[0];
+          const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+          set('phaseNum', String(s + 1).padStart(2, '0'));
+          set('phaseName', d.name);
+          set('phaseNick', d.nick ? `"${d.nick}"` : '');
+          set('phaseText', d.text || '');
+          set('chipPhase', d.name);
+          set('figBlurb', d.text || '');
+          rootEl.style.setProperty('--accent', d.color || HUES.blue);
+          phaseListEls.forEach((li) => li.classList.toggle('on', +li.dataset.s === s));
+        }
+        const ctx = { phi, i, s: state, phase: s, api };
+        (model.readouts || []).forEach((r, k) => {
+          const el = readoutEls[k];
+          if (!el) return;
+          const v = r.value(ctx);
+          const text = typeof v === 'string' ? v : (v?.text ?? '');
+          if (el.textContent !== text) el.textContent = text;
+          el.className = (typeof v === 'object' && v?.cls) || '';
+        });
+        (mech.actions || []).forEach((a, k) => {
+          if (typeof a.active !== 'function') return;
+          const b = $(`act${k}`);
+          if (b) b.classList.toggle('on', Boolean(a.active(state)));
+        });
+        const st = $('statusSpeed');
+        if (st) {
+          st.textContent = `Shown at ${speedLabel(state.slow)} speed`;
+          const sp = $('statusPlay');
+          if (sp) sp.textContent = state.tween ? 'stepping' : state.scrubbing ? 'scrubbing' : state.playing ? 'running' : 'paused';
+        }
+      }
+
+      function updateGauge() {
+        if (!needle || !G) return;
+        const v = G.value(state);
+        const gv = $('gaugeVal');
+        if (gv) gv.textContent = G.readout ? G.readout(v) : Math.round(v);
+        needle.setAttribute('transform', `rotate(${A0 + (A1 - A0) * clamp01(v / G.max) + 90} 100 100)`);
+      }
+
+      // ---------- Callout & Tag Placement (Two-Column Anti-Collision) ----------
+      let vw = 0, vh = 0, fitDist = 15;
+      const free = { x: 0, y: 0, w: 0, h: 0 };
+
+      function footprint(W, H) {
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        BOX.forEach((p) => {
+          cv3.copy(p).project(camera);
+          const [x, y] = toScreen(cv3, W, H);
+          minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+          minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+        });
+        return { minX, maxX, minY, maxY };
+      }
+
+      function placeCallouts(W, H) {
+        if (!layers.callouts || !CALLOUTS.length || !W) return;
+        const { minX, maxX, minY, maxY } = footprint(W, H);
+        const compact = W < 640;
+        const items = CALLOUTS.filter((c) => !compact || !mech.compactCallouts || mech.compactCallouts.includes(c.n));
+        CALLOUTS.forEach((c) => { c.el.style.opacity = 0; c.line.style.opacity = 0; c.dot.style.opacity = 0; });
+        const shown = [];
+        items.forEach((c) => {
+          c.at(cv3, state);
+          cv3.project(camera);
+          if (cv3.z >= 1) return;
+          [c.ax, c.ay] = toScreen(cv3, W, H);
+          shown.push(c);
+        });
+        shown.sort((a, b) => a.ax - b.ax);
+        const half = Math.ceil(shown.length / 2);
+        const sides = { L: shown.slice(0, half), R: shown.slice(half) };
+        const gap = compact ? 22 : 26;
+        const wL = Math.max(0, ...sides.L.map((c) => c.el.offsetWidth));
+        const wR = Math.max(0, ...sides.R.map((c) => c.el.offsetWidth));
+        const fL = compact ? 6 : free.x, fR = compact ? W - 6 : free.x + free.w;
+        const reach = layoutName === 'figure' ? 54 : 30;
+        const colL = Math.max(fL + wL + 4, minX - (compact ? 4 : reach));
+        const colR = Math.min(fR - wR - 4, maxX + (compact ? 4 : reach));
+        const yTop = free.y + 10, yBot = free.y + free.h - 10;
+
+        for (const [key, list] of Object.entries(sides)) {
+          list.sort((a, b) => a.ay - b.ay);
+          let y = -Infinity;
+          list.forEach((c) => { c.ly = Math.max(c.ay, y + gap, yTop); y = c.ly; });
+          const over = y - Math.min(yBot, Math.max(maxY, minY + list.length * gap) + 10);
+          if (over > 0) list.forEach((c) => { c.ly -= over; });
+          for (let k = list.length - 2; k >= 0; k--) list[k].ly = Math.min(list[k].ly, list[k + 1].ly - gap);
+          list.forEach((c) => {
+            const left = key === 'L';
+            const colX = left ? colL : colR;
+            c.el.classList.toggle('left', left);
+            const ex = left ? colX - c.el.offsetWidth : colX;
+            c.el.style.transform = `translate(${ex.toFixed(1)}px, ${(c.ly - 10).toFixed(1)}px)`;
+            const elbow = left ? colX + 8 : colX - 8;
+            c.line.setAttribute('points', `${c.ax.toFixed(1)},${c.ay.toFixed(1)} ${elbow.toFixed(1)},${c.ly.toFixed(1)} ${colX.toFixed(1)},${c.ly.toFixed(1)}`);
+            c.dot.setAttribute('cx', c.ax.toFixed(1));
+            c.dot.setAttribute('cy', c.ay.toFixed(1));
+            c.el.style.opacity = 1;
+            c.line.style.opacity = 1;
+            c.dot.style.opacity = 1;
+          });
+        }
+      }
+
+      function placeTags(W, H) {
+        const isFigure = layoutName === 'figure';
+        tags.forEach((el, i) => {
+          const s = phaseOf(state.phi[i]);
+          if (el.dataset.s !== String(s)) {
+            el.dataset.s = s;
+            el.style.setProperty('--tagc', P[s].color || HUES.blue);
+            el.title = `${INST_LABEL} ${i + 1}: ${P[s].name}`;
+          }
+          el.classList.toggle('focus', i === state.focus);
+          if (isFigure) {
+            model.tagAnchor(i, cv3, 'above'); cv3.project(camera);
+            const [x, y] = toScreen(cv3, W, H);
+            model.tagAnchor(i, tv, 'point'); tv.project(camera);
+            const [px, py] = toScreen(tv, W, H);
+            const w = el.offsetWidth, hh = el.offsetHeight;
+            el.style.transform = `translate(${(x - w / 2).toFixed(1)}px, ${(y - hh).toFixed(1)}px)`;
+            const ln = tagLines[i];
+            if (ln) {
+              ln.setAttribute('x1', x.toFixed(1)); ln.setAttribute('y1', y.toFixed(1));
+              ln.setAttribute('x2', px.toFixed(1)); ln.setAttribute('y2', py.toFixed(1));
+            }
+          } else {
+            model.tagAnchor(i, cv3, 'below'); cv3.project(camera);
+            const [x, y] = toScreen(cv3, W, H);
+            const bn = el.firstChild;
+            if (bn) bn.style.borderColor = bn.style.color = P[s].color || HUES.blue;
+            el.style.transform = `translate(${(x - 9).toFixed(1)}px, ${(y - 9).toFixed(1)}px)`;
+          }
+        });
+      }
+
+      // ---------- Framing (Centre Model Strictly Inside Free Area) ----------
+      let userMovedCam = false;
+      controls.addEventListener('start', () => { userMovedCam = true; });
+
+      function layout() {
+        const rootR = rootEl.getBoundingClientRect();
+        rootEl.classList.toggle('kb-short', rootR.height < 760);
+        rootEl.classList.toggle('kb-narrow', layoutName === 'sheet' && rootR.width < 920);
+
+        const r = stageEl.getBoundingClientRect();
+        vw = Math.max(100, r.width);
+        vh = Math.max(100, r.height);
+        renderer.setSize(vw, vh, false);
+        camera.aspect = vw / vh;
+
+        let fx = 0, fy = 0, fw = vw, fh = vh;
+        const rect = (sel) => rootEl.querySelector(sel)?.getBoundingClientRect();
+        if (layoutName === 'figure') {
+          const card = rect('.fig-card'), head = rect('.fig-head'), foot = rect('.fig-foot');
+          if (card) {
+            fx = card.left - r.left + 14;
+            fw = Math.max(120, card.width - 28);
+            fy = (head ? head.bottom : card.top) - r.top + 6;
+            fh = Math.max(120, (foot ? foot.top : card.bottom) - r.top - 6 - fy);
+          }
+        } else if (!rootEl.classList.contains('kb-narrow')) {
+          const left = rect('.phase-panel'), right = rect('.instr-panel'), head = rect('.topbar'), foot = rect('.chart-panel');
+          if (left && right && head && foot) {
+            fx = left.right - r.left + 10;
+            fw = Math.max(140, right.left - r.left - 10 - fx);
+            fy = head.bottom - r.top + 4;
+            fh = Math.max(140, foot.top - r.top - 8 - fy);
+          }
+        }
+        Object.assign(free, { x: fx, y: fy, w: fw, h: fh });
+        const offX = (fx + fw / 2) - vw / 2;
+        const offY = (fy + fh / 2) - vh / 2;
+        camera.setViewOffset(vw, vh, -offX, -offY, vw, vh);
+        camera.updateProjectionMatrix();
+
+        const vFov = camera.fov * D2R;
+        const tanV = Math.tan(vFov / 2) * (fh / vh);
+        const tanH = Math.tan(vFov / 2) * camera.aspect * (fw / vw);
+        const baseRad = vw < 680
+          ? (V.radiusCompact ?? V.radius * 1.2)
+          : layoutName === 'figure'
+            ? (V.radiusFigure ?? V.radius * 1.12)
+            : V.radius;
+        fitDist = (baseRad * (1 + 0.22 * state.explode)) / Math.max(0.08, Math.min(tanV, tanH));
+        fitDist = Math.min(Math.max(fitDist, controls.minDistance + 0.5), controls.maxDistance);
+        kit.outlineMat.uniforms.uPx.value = (2 * Math.tan(vFov / 2) / vh) * 1.4;
+        sizeCharts();
+      }
+
+      mountHud(layoutName);
+      layout();
+
+      if (window.ResizeObserver) new ResizeObserver(layout).observe(rootEl);
+      addEventListener('resize', layout);
+      addEventListener('message', (ev) => {
+        if (ev?.data?.type === 'synaptix-html-app-fullscreen') {
+          setTimeout(() => {
+            if (ev.data.fullscreen && cfgLayout === 'auto' && rootEl.clientWidth >= 1120 && layoutName === 'figure') {
+              mountHud('sheet');
+            }
+            layout();
+          }, 80);
+        }
+      });
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+
+      // ---------- Render Loop ----------
+      const clock = new THREE.Clock();
+      let intro = 0;
+      camera.position.copy(TARGET).addScaledVector(VIEW_DIR, fitDist * 1.45);
+      let lastFit = fitDist;
+      const tmpV = new THREE.Vector3();
+      let firstFrameDone = false;
+      let runtimeFailed = false;
+
+      function frame() {
+        if (runtimeFailed) return;
+        requestAnimationFrame(frame);
+        try {
+          const dt = Math.min(clock.getDelta(), 0.05);
+          state.rate += (D.target(state.input) - state.rate) * (1 - Math.exp(-dt * (D.inertia ?? 1.6)));
+          if (state.tween) {
+            const tw = state.tween;
+            tw.t += dt / tw.dur;
+            const k = tw.t >= 1 ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * tw.t);
+            state.theta = tw.from + (tw.to - tw.from) * k;
+            if (tw.t >= 1) state.tween = null;
+          } else if (state.playing) {
+            state.theta += (D.degPerSec(state.rate) / state.slow) * dt;
+          }
+
+          // Smooth staged explode interpolation + gentle auto-distance pullback
+          if (hasExplode && Math.abs(state.explode - state.explodeTarget) > 0.0005) {
+            state.explode += (state.explodeTarget - state.explode) * Math.min(1, dt * 8);
+            kit.applyExplode(state.explode);
+            if (!userMovedCam) layout();
+          }
+
+          for (let i = 0; i < N; i++) state.phi[i] = phiOf(i);
+          model.pose(state.theta, dt, state);
+
+          if (intro < 1) {
+            intro = Math.min(1, intro + dt / 1.1);
+            const e = 1 - Math.pow(1 - intro, 3);
+            tmpV.copy(camera.position).sub(controls.target).normalize();
+            camera.position.copy(controls.target).addScaledVector(tmpV, fitDist * (1.45 - 0.45 * e));
+          } else if (Math.abs(fitDist - lastFit) > 0.01) {
+            tmpV.copy(camera.position).sub(controls.target).multiplyScalar(fitDist / lastFit);
+            camera.position.copy(controls.target).add(tmpV);
+          }
+          lastFit = fitDist;
+
+          controls.update();
+          renderer.render(scene, camera);
+
+          if (!firstFrameDone) {
+            firstFrameDone = true;
+            const loader = document.getElementById('kb-loader');
+            if (loader) loader.classList.add('done');
+          }
+
+          placeCallouts(vw, vh);
+          placeTags(vw, vh);
+          updatePanel();
+          if (chart) drawChart();
+          drawPlot();
+          updateGauge();
+        } catch (err) {
+          runtimeFailed = true;
+          showError(err);
+        }
+      }
+      requestAnimationFrame(frame);
+
+      window.__blueprint = { state, model, mech, kit, api, setFocus, jumpTo, setPlaying, layout, setLayout: (m) => { mountHud(m); layout(); } };
+      return window.__blueprint;
+    }
+
+    // =========================================================================
+    // 4. MECHANISM DEFINITION (Injected by scripts/assemble.py)
+    // =========================================================================
+    /* __MECHANISM_JS__ */
+    function createMechanism({ THREE, HUES, D2R, mod, clamp01, smooth }) {
+      const R = 0.8, L = 2.4;
+      const slideX = (a) => R * Math.cos(a * D2R) + Math.sqrt(L * L - (R * Math.sin(a * D2R)) ** 2);
+      return {
+        id: 'starter',
+        meta: {
+          pageTitle: 'How a Slider-Crank Works',
+          fig: 'Fig. 00',
+          caption: 'Slider-crank · starter blueprint',
+          title: 'How a <em>crank</em> turns spin into push',
+          lede: 'A wheel turns in a circle while the rod converts rotation into straight-line motion.',
+          titleBlock: { title: 'Slider-crank', dwg: 'KB-00-001' },
+          layout: 'figure',
+        },
+        cycle: 360,
+        start: 20,
+        phases: [
+          { name: 'Pull back', nick: 'in', list: 'In', short: 'IN', key: 'Moving in', color: HUES.blue,
+            text: 'From the far end the crank pin swings over the top and the rod drags the block toward the wheel.' },
+          { name: 'Push out', nick: 'out', list: 'Out', short: 'OUT', key: 'Moving out', color: HUES.red,
+            text: 'Past dead center the pin sweeps underneath and the rod pushes the block outward again.' },
+        ],
+        instances: { count: 1, label: 'Crank', short: 'Crank', offset: [0] },
+        driver: {
+          inputLabel: 'Motor speed',
+          inputHint: 'How fast the crank turns.',
+          input: 0.35,
+          target: (x) => 12 + 108 * x,
+          inputFormat: (x) => `${Math.round(12 + 108 * x)} rpm`,
+          inertia: 2,
+          degPerSec: (rpm) => (rpm / 60) * 360,
+        },
+        speeds: [8, 4, 1],
+        speed: 4,
+        gauge: { max: 120, red: 100, minor: 5, major: 20, label: 'RPM', unit: 'rpm', value: (s) => s.rate, readout: (v) => Math.round(v) },
+        plot: { label: 'Slider position vs crank angle', x: (phi) => phi / 360, y: (phi) => slideX(phi) - (L - R), yUnit: 'pos', xTicks: ['0°', 'angle', '360°'], yMin: 1.8 },
+        chart: { label: 'Cycle chart', note: 'Drag across the chart to scrub through one revolution.', markers: [] },
+        layers: [{ key: 'guide', label: 'Guide', on: true }],
+        view: { target: [1.4, 0, 0.2], dir: [1.2, 1.5, 5], radius: 2.7, minDist: 4, maxDist: 30, box: [[-1.2, -1.2, -0.6], [4.2, 1.2, 0.6]] },
+        compactCallouts: [1, 2, 3],
+        build(kit) {
+          const { part, ghost, zCyl, markLine, M, scene } = kit;
+          const root = new THREE.Group();
+          scene.add(root);
+          const wheel = new THREE.Group();
+          wheel.add(part(zCyl(R + 0.18, 0.16, 40), M.steel));
+          const pin = part(zCyl(0.1, 0.5, 20), M.steel); pin.position.set(R, 0, 0.2); wheel.add(pin);
+          const mark = markLine(0.3, 0.05); mark.rotation.z = -Math.PI / 2; mark.position.z = 0.11; wheel.add(mark);
+          root.add(wheel);
+
+          const rod = new THREE.Group();
+          rod.add(part(new THREE.BoxGeometry(L, 0.14, 0.1).translate(L / 2, 0, 0), M.steel));
+          rod.position.z = 0.4;
+          root.add(rod);
+
+          const block = part(new THREE.BoxGeometry(0.7, 0.5, 0.6), M.alloy);
+          root.add(block);
+
+          const guide = ghost(new THREE.BoxGeometry(2.7, 0.7, 0.8));
+          guide.position.set(2.4, 0, 0.4);
+          root.add(kit.explodable(guide, [0, 1.1, 0], 0));
+
+          function pose(theta) {
+            const a = theta * D2R;
+            wheel.rotation.z = a;
+            const px = R * Math.cos(a), py = R * Math.sin(a), sx = slideX(theta);
+            rod.position.set(px, py, 0.4);
+            rod.rotation.z = Math.atan2(-py, sx - px);
+            block.position.set(sx, 0, 0.4);
+          }
+          return {
+            root,
+            pose,
+            setLayer(k, on) { if (k === 'guide') guide.visible = on; },
+            callouts: [
+              { n: 1, name: 'Crank wheel', at: (v) => v.set(-0.6, -0.7, 0.1) },
+              { n: 2, name: 'Connecting rod', at: (v) => rod.localToWorld(v.set(L * 0.5, 0, 0)) },
+              { n: 3, name: 'Slider block', at: (v) => block.localToWorld(v.set(0, 0.25, 0)) },
+              { n: 4, name: 'Guide rail', at: (v) => v.set(3.6, 0.35, 0.8) },
+            ],
+            readouts: [
+              { label: 'Crank angle', value: ({ phi }) => `${Math.round(phi)}°` },
+              { label: 'Displacement', value: ({ phi }) => `${(slideX(phi) - (L - R)).toFixed(2)} u` },
+              { label: 'Direction', value: ({ phi }) => (mod(phi, 360) < 180 ? 'returning' : { text: 'outward', cls: 'on' }) },
+            ],
+          };
+        },
+      };
+    }
+    /* __END_MECHANISM_JS__ */
+
+    try {
+      const mechanism = createMechanism({ THREE, HUES, D2R, mod, clamp01, smooth, rng });
+      createBlueprint(mechanism);
+    } catch (err) {
+      showError(err);
+    }
+  </script>
+</body>
+</html>

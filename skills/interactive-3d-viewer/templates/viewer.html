@@ -11,6 +11,7 @@
     :root {
       --bg-app: #0b101b;
       --bg-panel: rgba(15, 22, 36, 0.92);
+      --bg-panel-solid: #0f1624;
       --bg-elevated: rgba(255, 255, 255, 0.045);
       --bg-elevated-hover: rgba(255, 255, 255, 0.09);
       --border: rgba(148, 163, 184, 0.16);
@@ -21,6 +22,7 @@
       --accent: #38bdf8;
       --accent-soft: rgba(56, 189, 248, 0.14);
       --accent-warm: #d97757;
+      --leader-line: rgba(148, 163, 184, 0.55);
       --shadow-hud: 0 14px 36px rgba(0, 0, 0, 0.42);
       --radius-lg: 14px;
       --radius-md: 9px;
@@ -31,6 +33,7 @@
     html[data-theme="daylight"] {
       --bg-app: #f3efe8;
       --bg-panel: rgba(252, 250, 246, 0.94);
+      --bg-panel-solid: #fcfaf6;
       --bg-elevated: rgba(20, 20, 19, 0.04);
       --bg-elevated-hover: rgba(20, 20, 19, 0.085);
       --border: rgba(20, 20, 19, 0.11);
@@ -41,6 +44,7 @@
       --accent: #c8643c;
       --accent-soft: rgba(200, 100, 60, 0.13);
       --accent-warm: #c8643c;
+      --leader-line: rgba(20, 20, 19, 0.38);
       --shadow-hud: 0 12px 30px rgba(20, 20, 19, 0.12);
     }
 
@@ -75,6 +79,87 @@
     html.synaptix-fullscreen .studio,
     html.synaptix-standalone .studio {
       height: 100vh !important;
+    }
+
+    /* ── Instant Loading & Error Overlays ───────────────────────────────── */
+    #studio-loader {
+      position: absolute;
+      inset: 0;
+      z-index: 15;
+      background: var(--bg-app);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      transition: opacity 0.28s ease;
+    }
+
+    #studio-loader.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .loader-ring {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 2.5px solid var(--border-strong);
+      border-top-color: var(--accent);
+      animation: studio-spin 0.78s linear infinite;
+    }
+
+    @keyframes studio-spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .loader-text {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    #studio-error {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      background: var(--bg-app);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+    }
+
+    #studio-error.visible { display: flex; }
+
+    .error-card {
+      max-width: 480px;
+      width: 100%;
+      padding: 18px 20px;
+      border-radius: var(--radius-lg);
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-hud);
+    }
+
+    .error-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: #f87171;
+      margin-bottom: 8px;
+    }
+
+    .error-msg {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: 'JetBrains Mono', monospace;
     }
 
     /* ── Left Control Sidebar ───────────────────────────────────────────── */
@@ -177,12 +262,38 @@
       font-weight: 500;
       color: var(--text-primary);
       margin-bottom: 5px;
+      gap: 6px;
+    }
+
+    .control-label-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
 
     .control-value {
       font-family: 'JetBrains Mono', monospace;
       font-size: 11px;
       color: var(--text-secondary);
+    }
+
+    .mini-scope-btn {
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9.5px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .mini-scope-btn:hover { background: var(--bg-elevated-hover); color: var(--text-primary); }
+    .mini-scope-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
     }
 
     input[type="range"] {
@@ -459,7 +570,7 @@
       border: 1px solid var(--border-strong);
       backdrop-filter: blur(14px);
       box-shadow: var(--shadow-hud);
-      z-index: 3;
+      z-index: 4;
       opacity: 0;
       transform: translateY(8px);
       pointer-events: none;
@@ -565,7 +676,7 @@
       text-align: right;
     }
 
-    /* Projected 3D Callout Pins */
+    /* 2-Column Anti-Collision SVG Leader-Line Callout Layer */
     .callout-layer {
       position: absolute;
       inset: 0;
@@ -574,24 +685,60 @@
       z-index: 2;
     }
 
+    .callout-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .callout-leader {
+      fill: none;
+      stroke: var(--leader-line);
+      stroke-width: 1.15;
+      transition: stroke 0.14s ease, opacity 0.14s ease;
+    }
+
+    .callout-leader.selected {
+      stroke: var(--accent);
+      stroke-width: 1.75;
+    }
+
+    .callout-dot {
+      fill: var(--bg-panel-solid);
+      stroke: var(--accent);
+      stroke-width: 1.6;
+    }
+
     .callout-pin {
       position: absolute;
-      transform: translate(-50%, -50%);
+      transform: translateY(-50%);
       pointer-events: auto;
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 5px;
       padding: 3px 8px 3px 4px;
       border-radius: 999px;
       background: var(--bg-panel);
       border: 1px solid var(--border-strong);
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
       color: var(--text-primary);
       font-size: 10.5px;
       font-weight: 500;
       white-space: nowrap;
+      max-width: 158px;
       cursor: pointer;
-      transition: border-color 0.14s ease, transform 0.14s ease, opacity 0.14s ease;
+      transition: border-color 0.14s ease, opacity 0.14s ease;
+    }
+
+    .callout-pin.right-col {
+      transform: translate(-100%, -50%);
+    }
+
+    .callout-txt {
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .callout-pin:hover,
@@ -599,6 +746,8 @@
       border-color: var(--accent);
       z-index: 4;
     }
+
+    .callout-pin.dimmed { opacity: 0.42; }
 
     .callout-num {
       width: 16px;
@@ -612,6 +761,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      flex-shrink: 0;
     }
 
     /* Bottom Interaction Hint Bar */
@@ -656,7 +806,7 @@
       color: var(--text-secondary);
       font-size: 13px;
       background: var(--bg-app);
-      z-index: 10;
+      z-index: 16;
     }
 
     @media (max-width: 760px) {
@@ -664,15 +814,16 @@
       .sidebar { width: 100%; height: 340px; border-right: none; border-top: 1px solid var(--border); }
       .stage { height: 480px; }
       .inspector-card { width: calc(100% - 28px); bottom: 42px; }
+      .callout-pin { max-width: 122px; font-size: 10px; }
     }
   </style>
 
-  <!-- CSP-safe jsDelivr Import Map (do NOT change CDN host) -->
+  <!-- CSP-safe jsDelivr Import Map (minified Three.js r169: only 2 ESM fetches total) -->
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.168.0/examples/jsm/"
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
       }
     }
   </script>
@@ -709,7 +860,10 @@
           <div class="control-group">
             <div class="control-label">
               <span>Cross-Section Slice</span>
-              <span class="control-value" id="val-slice">Off</span>
+              <span class="control-label-right">
+                <button class="mini-scope-btn" id="btn-slice-scope" type="button" title="Toggle slicing outer shells only vs all parts" style="display:none">Shells</button>
+                <span class="control-value" id="val-slice">Off</span>
+              </span>
             </div>
             <div class="segmented" id="ctrl-slice-axis">
               <button class="seg-btn active" data-axis="off" type="button">Off</button>
@@ -728,13 +882,16 @@
             <button class="toggle-pill active" id="btn-labels" type="button">
               <span>Labels</span><span class="dot"></span>
             </button>
+            <button class="toggle-pill" id="btn-xray" type="button">
+              <span>X-Ray</span><span class="dot"></span>
+            </button>
             <button class="toggle-pill" id="btn-wireframe" type="button">
               <span>Wireframe</span><span class="dot"></span>
             </button>
             <button class="toggle-pill" id="btn-rotate" type="button">
               <span>Turntable</span><span class="dot"></span>
             </button>
-            <button class="toggle-pill active" id="btn-grid" type="button">
+            <button class="toggle-pill active" id="btn-grid" type="button" style="grid-column: span 2;">
               <span>Stage Grid</span><span class="dot"></span>
             </button>
           </div>
@@ -757,6 +914,18 @@
     </aside>
 
     <main class="stage" id="viewport-stage">
+      <div id="studio-loader">
+        <div class="loader-ring"></div>
+        <div class="loader-text">Initializing 3D Studio</div>
+      </div>
+
+      <div id="studio-error">
+        <div class="error-card">
+          <div class="error-title">3D Studio Runtime Error</div>
+          <div class="error-msg" id="studio-error-msg"></div>
+        </div>
+      </div>
+
       <div id="stage-overlay-slot"><!-- __STAGE_OVERLAY__ --></div>
 
       <div class="camera-hud" id="camera-hud">
@@ -766,7 +935,9 @@
         <button class="cam-btn" data-view="top" type="button">Top</button>
       </div>
 
-      <div class="callout-layer" id="callout-layer"></div>
+      <div class="callout-layer" id="callout-layer">
+        <svg class="callout-svg" id="callout-svg"></svg>
+      </div>
 
       <div class="inspector-card" id="inspector-card">
         <div class="inspector-head">
@@ -790,15 +961,107 @@
     </main>
   </div>
 
+  <script>
+    // Global error boundary active immediately (even if ESM import fails)
+    window.__showStudioError = function(err) {
+      var loader = document.getElementById('studio-loader');
+      if (loader) loader.classList.add('hidden');
+      var box = document.getElementById('studio-error');
+      var msg = document.getElementById('studio-error-msg');
+      if (box && msg) {
+        var text = (err && (err.stack || err.message)) ? String(err.stack || err.message) : String(err || 'Unknown error');
+        msg.textContent = text.slice(0, 900);
+        box.classList.add('visible');
+      }
+    };
+    window.addEventListener('error', function(e) {
+      if (e && (e.error || e.message)) window.__showStudioError(e.error || e.message);
+    });
+    window.addEventListener('unhandledrejection', function(e) {
+      if (e && e.reason) window.__showStudioError(e.reason);
+    });
+  </script>
+
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-    import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
     // Detect standalone pop-out browser tab so studio fills 100vh cleanly
     if (window.self === window.top) {
       document.documentElement.classList.add('synaptix-standalone');
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 0. INLINED ROUNDED BOX GEOMETRY + PROCEDURAL STUDIO IBL (Zero extra CDN)
+    // ═══════════════════════════════════════════════════════════════════════
+    class RoundedBoxGeometry extends THREE.BoxGeometry {
+      constructor(width = 1, height = 1, depth = 1, segments = 4, radius = 0.1) {
+        const s = Math.max(1, Math.round(segments));
+        const seg = s * 2 + 1; // always odd so sign(v) is never 0 and center span stays flat
+        const r = Math.max(0, Math.min(radius, Math.min(width, height, depth) * 0.5));
+        super(1, 1, 1, seg, seg, seg);
+        const pos = this.attributes.position;
+        const norm = this.attributes.normal;
+        const v = new THREE.Vector3();
+        const n = new THREE.Vector3();
+        const hw = width * 0.5 - r;
+        const hh = height * 0.5 - r;
+        const hd = depth * 0.5 - r;
+        const halfCenter = 0.5 / seg;
+        const denom = Math.max(1e-6, 0.5 - halfCenter);
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i);
+          const sx = v.x >= 0 ? 1 : -1;
+          const sy = v.y >= 0 ? 1 : -1;
+          const sz = v.z >= 0 ? 1 : -1;
+          const fx = sx * Math.max(0, (Math.abs(v.x) - halfCenter) / denom);
+          const fy = sy * Math.max(0, (Math.abs(v.y) - halfCenter) / denom);
+          const fz = sz * Math.max(0, (Math.abs(v.z) - halfCenter) / denom);
+          n.set(fx, fy, fz);
+          if (n.lengthSq() > 1e-10) n.normalize();
+          else n.fromBufferAttribute(norm, i);
+          pos.setXYZ(i, sx * hw + n.x * r, sy * hh + n.y * r, sz * hd + n.z * r);
+          norm.setXYZ(i, n.x, n.y, n.z);
+        }
+        pos.needsUpdate = true;
+        norm.needsUpdate = true;
+        this.computeBoundingBox();
+        this.computeBoundingSphere();
+      }
+    }
+
+    function buildProceduralStudioEnv(renderer) {
+      const envScene = new THREE.Scene();
+      const box = new THREE.BoxGeometry(1, 1, 1);
+      const room = new THREE.Mesh(
+        box,
+        new THREE.MeshStandardMaterial({ color: 0x2a2f3a, roughness: 0.9, side: THREE.BackSide })
+      );
+      room.scale.set(24, 16, 24);
+      room.position.y = 4;
+      envScene.add(room);
+
+      const panels = [
+        { pos: [0, 10.5, 0], scale: [10, 0.2, 8], color: 0xffffff, em: 3.4 },
+        { pos: [9, 5, 6], scale: [0.2, 6, 7], color: 0xfff3e0, em: 2.8 },
+        { pos: [-9, 4.5, -5], scale: [0.2, 5.5, 8], color: 0xcbe8ff, em: 2.4 },
+        { pos: [0, 3, 10.5], scale: [8, 4, 0.2], color: 0xe2e8f0, em: 1.5 },
+        { pos: [0, 2, -10.5], scale: [10, 3.5, 0.2], color: 0x93c5fd, em: 1.8 },
+      ];
+      for (const p of panels) {
+        const m = new THREE.Mesh(
+          box,
+          new THREE.MeshBasicMaterial({ color: new THREE.Color(p.color).multiplyScalar(p.em) })
+        );
+        m.position.set(...p.pos);
+        m.scale.set(...p.scale);
+        envScene.add(m);
+      }
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const rt = pmrem.fromScene(envScene, 0.04);
+      pmrem.dispose();
+      box.dispose();
+      return rt;
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -818,46 +1081,56 @@
 
     const THEME_PRESETS = {
       obsidian: {
-        bg: 0x0b101b, fog: 0x0b101b, fogDensity: 0.018,
-        ambient: 0xdbeafe, ambientInt: 0.35,
-        key: 0xfff7ed, keyInt: 2.2,
-        rim: 0x38bdf8, rimInt: 1.15,
-        fill: 0x6366f1, fillInt: 0.45,
+        bg: 0x0b101b, fog: 0x0b101b, fogDensity: 0.016,
+        ambient: 0xdbeafe, ambientInt: 0.42,
+        key: 0xfff7ed, keyInt: 2.25,
+        rim: 0x38bdf8, rimInt: 1.2,
+        fill: 0x6366f1, fillInt: 0.48,
         gridA: 0x334155, gridB: 0x172033,
-        plinth: 0x0f172a, envInt: 0.9,
+        plinth: 0x0f172a, envInt: 0.92,
       },
       archival: {
-        bg: 0xf3efe8, fog: 0xf3efe8, fogDensity: 0.012,
-        ambient: 0xfffbf5, ambientInt: 0.55,
-        key: 0xfff8eb, keyInt: 2.0,
-        rim: 0xdbeafe, rimInt: 0.65,
-        fill: 0xfde68a, fillInt: 0.3,
+        bg: 0xf3efe8, fog: 0xf3efe8, fogDensity: 0.011,
+        ambient: 0xfffbf5, ambientInt: 0.58,
+        key: 0xfff8eb, keyInt: 2.05,
+        rim: 0xdbeafe, rimInt: 0.68,
+        fill: 0xfde68a, fillInt: 0.34,
         gridA: 0xcbc5ba, gridB: 0xe3dfd6,
-        plinth: 0xebe6dc, envInt: 0.75,
+        plinth: 0xebe6dc, envInt: 0.78,
       },
       daylight: {
-        bg: 0xe9eff5, fog: 0xe9eff5, fogDensity: 0.01,
-        ambient: 0xe0f2fe, ambientInt: 0.6,
-        key: 0xfff5e0, keyInt: 2.6,
-        rim: 0x93c5fd, rimInt: 0.5,
-        fill: 0xfef3c7, fillInt: 0.35,
+        bg: 0xe9eff5, fog: 0xe9eff5, fogDensity: 0.009,
+        ambient: 0xe0f2fe, ambientInt: 0.62,
+        key: 0xfff5e0, keyInt: 2.55,
+        rim: 0x93c5fd, rimInt: 0.55,
+        fill: 0xfef3c7, fillInt: 0.38,
         gridA: 0xb8c4d0, gridB: 0xd8e0e8,
-        plinth: 0xe2e8f0, envInt: 0.85,
+        plinth: 0xe2e8f0, envInt: 0.86,
       },
       scientific: {
-        bg: 0x101622, fog: 0x101622, fogDensity: 0.014,
-        ambient: 0xe2e8f0, ambientInt: 0.45,
-        key: 0xffffff, keyInt: 2.0,
-        rim: 0x22d3ee, rimInt: 0.9,
-        fill: 0x818cf8, fillInt: 0.45,
+        bg: 0x101622, fog: 0x101622, fogDensity: 0.013,
+        ambient: 0xe2e8f0, ambientInt: 0.48,
+        key: 0xffffff, keyInt: 2.05,
+        rim: 0x22d3ee, rimInt: 0.95,
+        fill: 0x818cf8, fillInt: 0.46,
         gridA: 0x334155, gridB: 0x1a2335,
-        plinth: 0x141c2c, envInt: 0.85,
+        plinth: 0x141c2c, envInt: 0.88,
       },
     };
 
     // ═══════════════════════════════════════════════════════════════════════
-    // 2. PROCEDURAL CANVAS TEXTURE HELPERS (Zero external network fetches)
+    // 2. SEEDED PRNG, PROCEDURAL TEXTURES & PROCEDURAL GEOMETRY KIT
     // ═══════════════════════════════════════════════════════════════════════
+    function makeRng(seed = 1337) {
+      let a = (seed >>> 0) || 1;
+      return () => {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
     function toCssColor(val, fallback) {
       if (typeof val === 'number' && Number.isFinite(val)) {
         const clamped = Math.max(0, Math.min(0xffffff, Math.round(val)));
@@ -870,6 +1143,7 @@
     function makeBrushedMetalTexture(base = '#94a3b8', streak = '#cbd5e1') {
       base = toCssColor(base, '#94a3b8');
       streak = toCssColor(streak, '#cbd5e1');
+      const r = makeRng(101);
       const c = document.createElement('canvas');
       c.width = 256; c.height = 256;
       const ctx = c.getContext('2d');
@@ -877,8 +1151,8 @@
       ctx.fillRect(0, 0, 256, 256);
       for (let i = 0; i < 600; i++) {
         ctx.fillStyle = i % 2 === 0 ? streak : 'rgba(15,23,42,0.18)';
-        ctx.globalAlpha = 0.05 + Math.random() * 0.1;
-        ctx.fillRect(0, Math.random() * 256, 256, 1 + Math.random() * 1.5);
+        ctx.globalAlpha = 0.05 + r() * 0.1;
+        ctx.fillRect(0, r() * 256, 256, 1 + r() * 1.5);
       }
       const tex = new THREE.CanvasTexture(c);
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -888,15 +1162,16 @@
 
     function makeConcreteTexture(base = '#d6d3cd') {
       base = toCssColor(base, '#d6d3cd');
+      const r = makeRng(202);
       const c = document.createElement('canvas');
       c.width = 256; c.height = 256;
       const ctx = c.getContext('2d');
       ctx.fillStyle = base;
       ctx.fillRect(0, 0, 256, 256);
       for (let i = 0; i < 3200; i++) {
-        const v = Math.random() > 0.5 ? 255 : 40;
-        ctx.fillStyle = `rgba(${v},${v},${v},${0.02 + Math.random() * 0.04})`;
-        ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+        const v = r() > 0.5 ? 255 : 40;
+        ctx.fillStyle = `rgba(${v},${v},${v},${0.02 + r() * 0.04})`;
+        ctx.fillRect(r() * 256, r() * 256, 2, 2);
       }
       const tex = new THREE.CanvasTexture(c);
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -907,6 +1182,7 @@
     function makeWoodTexture(base = '#a47551', grain = '#6f4e37') {
       base = toCssColor(base, '#a47551');
       grain = toCssColor(grain, '#6f4e37');
+      const r = makeRng(303);
       const c = document.createElement('canvas');
       c.width = 256; c.height = 256;
       const ctx = c.getContext('2d');
@@ -914,12 +1190,12 @@
       ctx.fillRect(0, 0, 256, 256);
       ctx.strokeStyle = grain;
       for (let i = 0; i < 90; i++) {
-        ctx.globalAlpha = 0.08 + Math.random() * 0.14;
-        ctx.lineWidth = 0.8 + Math.random() * 1.8;
+        ctx.globalAlpha = 0.08 + r() * 0.14;
+        ctx.lineWidth = 0.8 + r() * 1.8;
         ctx.beginPath();
         const y0 = (i / 90) * 256;
         ctx.moveTo(0, y0);
-        ctx.bezierCurveTo(85, y0 + (Math.random() - 0.5) * 14, 170, y0 + (Math.random() - 0.5) * 14, 256, y0);
+        ctx.bezierCurveTo(85, y0 + (r() - 0.5) * 14, 170, y0 + (r() - 0.5) * 14, 256, y0);
         ctx.stroke();
       }
       const tex = new THREE.CanvasTexture(c);
@@ -974,8 +1250,186 @@
       return tex;
     }
 
+    // Procedural Mechanical & Industrial Geometry Helpers (studio.geo.*)
+    const STUDIO_GEO = {
+      xCyl(r, h, seg = 28, open = false) {
+        const g = new THREE.CylinderGeometry(r, r, h, seg, 1, open);
+        g.rotateZ(-Math.PI / 2);
+        return g;
+      },
+      yCyl(r, h, seg = 28, open = false) {
+        return new THREE.CylinderGeometry(r, r, h, seg, 1, open);
+      },
+      zCyl(r, h, seg = 28, open = false) {
+        const g = new THREE.CylinderGeometry(r, r, h, seg, 1, open);
+        g.rotateX(Math.PI / 2);
+        return g;
+      },
+      roundedBox(w, h, d, r = 0.06, seg = 4) {
+        return new RoundedBoxGeometry(w, h, d, seg, r);
+      },
+      lathe(pts, seg = 36) {
+        const vecs = pts.map(p => (p && p.isVector2 ? p : new THREE.Vector2(p[0], p[1])));
+        return new THREE.LatheGeometry(vecs, seg);
+      },
+      sweep(pts, r = 0.05, seg = 48, closed = false) {
+        const vecs = pts.map(p => (p && p.isVector3 ? p : new THREE.Vector3(p[0], p[1], p[2])));
+        const curve = new THREE.CatmullRomCurve3(vecs, closed);
+        return new THREE.TubeGeometry(curve, seg, r, 12, closed);
+      },
+      arc(r, a0, a1, tubeR = 0.04, seg = 32) {
+        const vecs = [];
+        for (let i = 0; i <= seg; i++) {
+          const a = a0 + (a1 - a0) * (i / seg);
+          vecs.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, 0));
+        }
+        return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(vecs), seg, tubeR, 10, false);
+      },
+      hull(pts, depth = 0.2, bevel = 0.02) {
+        const s = new THREE.Shape();
+        pts.forEach((p, i) => {
+          const x = Array.isArray(p) ? p[0] : p.x;
+          const y = Array.isArray(p) ? p[1] : p.y;
+          if (i === 0) s.moveTo(x, y); else s.lineTo(x, y);
+        });
+        s.closePath();
+        const g = new THREE.ExtrudeGeometry(s, {
+          depth,
+          bevelEnabled: bevel > 0,
+          bevelThickness: bevel,
+          bevelSize: bevel,
+          bevelSegments: 2,
+        });
+        g.translate(0, 0, -depth * 0.5);
+        return g;
+      },
+      gearGeometry(teeth = 18, outerR = 1.0, rootR = 0.82, depth = 0.24, boreR = 0.22) {
+        const s = new THREE.Shape();
+        const step = (Math.PI * 2) / teeth;
+        for (let i = 0; i < teeth; i++) {
+          const a0 = i * step;
+          const a1 = a0 + step * 0.20;
+          const a2 = a0 + step * 0.34;
+          const a3 = a0 + step * 0.62;
+          const a4 = a0 + step * 0.76;
+          if (i === 0) s.moveTo(Math.cos(a0) * rootR, Math.sin(a0) * rootR);
+          else s.lineTo(Math.cos(a0) * rootR, Math.sin(a0) * rootR);
+          s.lineTo(Math.cos(a1) * rootR, Math.sin(a1) * rootR);
+          s.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
+          s.lineTo(Math.cos(a3) * outerR, Math.sin(a3) * outerR);
+          s.lineTo(Math.cos(a4) * rootR, Math.sin(a4) * rootR);
+        }
+        s.closePath();
+        if (boreR > 0 && boreR < rootR * 0.92) {
+          const hole = new THREE.Path();
+          hole.absarc(0, 0, boreR, 0, Math.PI * 2, true);
+          s.holes.push(hole);
+        }
+        const g = new THREE.ExtrudeGeometry(s, {
+          depth, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.012, bevelSegments: 2,
+        });
+        g.translate(0, 0, -depth * 0.5);
+        return g;
+      },
+      ratchetGeometry(teeth = 16, outerR = 1.0, rootR = 0.78, depth = 0.24, boreR = 0.22, ccw = true) {
+        const s = new THREE.Shape();
+        const step = (Math.PI * 2) / teeth;
+        for (let i = 0; i < teeth; i++) {
+          const a0 = i * step;
+          const aTip = ccw ? (a0 + step * 0.84) : (a0 + step * 0.16);
+          const aDrop = ccw ? (a0 + step * 0.96) : (a0 + step * 0.04);
+          if (i === 0) s.moveTo(Math.cos(a0) * rootR, Math.sin(a0) * rootR);
+          else s.lineTo(Math.cos(a0) * rootR, Math.sin(a0) * rootR);
+          if (ccw) {
+            s.lineTo(Math.cos(aTip) * outerR, Math.sin(aTip) * outerR);
+            s.lineTo(Math.cos(aDrop) * rootR, Math.sin(aDrop) * rootR);
+          } else {
+            s.lineTo(Math.cos(aDrop) * outerR, Math.sin(aDrop) * outerR);
+            s.lineTo(Math.cos(aTip) * outerR, Math.sin(aTip) * outerR);
+          }
+        }
+        s.closePath();
+        if (boreR > 0 && boreR < rootR * 0.92) {
+          const hole = new THREE.Path();
+          hole.absarc(0, 0, boreR, 0, Math.PI * 2, true);
+          s.holes.push(hole);
+        }
+        const g = new THREE.ExtrudeGeometry(s, {
+          depth, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.012, bevelSegments: 2,
+        });
+        g.translate(0, 0, -depth * 0.5);
+        return g;
+      },
+      pawlGeometry(len = 0.85, width = 0.22, depth = 0.18, hook = 0.18) {
+        const s = new THREE.Shape();
+        const r0 = width * 0.5;
+        s.absarc(0, 0, r0, Math.PI * 0.5, Math.PI * 1.5, false);
+        s.lineTo(len * 0.72, -r0 * 0.75);
+        s.lineTo(len, -r0 * 0.9 - hook);
+        s.lineTo(len + width * 0.22, -r0 * 0.2);
+        s.lineTo(len * 0.75, r0 * 0.78);
+        s.closePath();
+        const g = new THREE.ExtrudeGeometry(s, {
+          depth, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.01, bevelSegments: 2,
+        });
+        g.translate(0, 0, -depth * 0.5);
+        return g;
+      },
+      springGeometry(radius = 0.28, length = 1.0, turns = 6, wireR = 0.032) {
+        const seg = Math.max(48, Math.round(turns * 22));
+        const pts = [];
+        for (let i = 0; i <= seg; i++) {
+          const t = i / seg;
+          const a = t * turns * Math.PI * 2;
+          pts.push(new THREE.Vector3(Math.cos(a) * radius, (t - 0.5) * length, Math.sin(a) * radius));
+        }
+        return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), seg, wireR, 8, false);
+      },
+      spiralSpringGeometry(rIn = 0.16, rOut = 0.85, turns = 3.5, wireR = 0.028) {
+        const seg = Math.max(64, Math.round(turns * 36));
+        const pts = [];
+        for (let i = 0; i <= seg; i++) {
+          const t = i / seg;
+          const a = t * turns * Math.PI * 2;
+          const r = rIn + (rOut - rIn) * t;
+          pts.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, 0));
+        }
+        return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), seg, wireR, 8, false);
+      },
+      instancer(geo, mat, count) {
+        const mesh = new THREE.InstancedMesh(geo, mat, count);
+        const dummy = new THREE.Object3D();
+        const col = new THREE.Color();
+        let hasColors = false;
+        return {
+          mesh,
+          set(i, pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1], color = null) {
+            if (Array.isArray(pos)) dummy.position.set(pos[0], pos[1], pos[2]);
+            else dummy.position.copy(pos);
+            if (Array.isArray(rot)) dummy.rotation.set(rot[0], rot[1], rot[2]);
+            else dummy.rotation.copy(rot);
+            if (typeof scale === 'number') dummy.scale.setScalar(scale);
+            else if (Array.isArray(scale)) dummy.scale.set(scale[0], scale[1], scale[2]);
+            else dummy.scale.copy(scale);
+            dummy.updateMatrix();
+            mesh.setMatrixAt(i, dummy.matrix);
+            if (color !== null && color !== undefined) {
+              col.set(color);
+              mesh.setColorAt(i, col);
+              hasColors = true;
+            }
+          },
+          done() {
+            mesh.instanceMatrix.needsUpdate = true;
+            if (hasColors && mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+            return mesh;
+          },
+        };
+      },
+    };
+
     // ═══════════════════════════════════════════════════════════════════════
-    // 3. STUDIO ENGINE (Lighting, Controls, Explode, Slice, Inspect, Export)
+    // 3. STUDIO ENGINE (PBR, Staged Explode, Shell X-Ray/Slice, Leader Labels)
     // ═══════════════════════════════════════════════════════════════════════
     function createStudio(config) {
       const themeName = THEME_PRESETS[config.theme] ? config.theme : 'obsidian';
@@ -992,6 +1446,7 @@
           preserveDrawingBuffer: false,
         });
       } catch (err) {
+        document.getElementById('studio-loader').classList.add('hidden');
         document.getElementById('webgl-fallback').style.display = 'flex';
         throw err;
       }
@@ -1010,14 +1465,13 @@
       scene.background = new THREE.Color(theme.bg);
       scene.fog = new THREE.FogExp2(theme.fog, theme.fogDensity);
 
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+      const envRT = buildProceduralStudioEnv(renderer);
       scene.environment = envRT.texture;
       scene.environmentIntensity = theme.envInt;
-      pmrem.dispose();
 
+      const baseFov = config.cameraFov || 40;
       const camera = new THREE.PerspectiveCamera(
-        config.cameraFov || 40,
+        baseFov,
         (stageEl.clientWidth || 720) / (stageEl.clientHeight || 660),
         0.05,
         300
@@ -1036,7 +1490,7 @@
       const keyLight = new THREE.DirectionalLight(theme.key, theme.keyInt);
       keyLight.position.set(10, 14, 10);
       keyLight.castShadow = true;
-      keyLight.shadow.mapSize.set(2048, 2048);
+      keyLight.shadow.mapSize.set(1024, 1024);
       keyLight.shadow.bias = -0.0004;
       keyLight.shadow.normalBias = 0.025;
       scene.add(keyLight);
@@ -1063,6 +1517,8 @@
       const clipPlanes = [clipPlane];
       let sliceAxis = 'off';
       let slicePct = 50;
+      let sliceShellsOnly = false; // auto-enabled in finalize() if any part has shell: true
+      let hasShellParts = false;
       let modelBounds = new THREE.Box3(new THREE.Vector3(-3, 0, -3), new THREE.Vector3(3, 4, 3));
       let modelCenter = new THREE.Vector3(0, 2, 0);
       let modelRadius = 4;
@@ -1071,18 +1527,38 @@
       const parts = [];
       const partById = new Map();
       const meshToPart = new Map();
+      let maxStage = 0;
       let selectedPartId = null;
       let isolatedPartId = null;
       let hoveredPartId = null;
       let explodeTarget = 0;
       let explodeCurrent = 0;
+      let lastAppliedPullback = 0;
+      let userMovedCamera = false;
+      let fitDistBase = 10;
       let showLabels = config.showLabels !== false;
+      let xrayOn = false;
       let wireframeOn = false;
       let showGrid = config.showGrid !== false;
       const updateCallbacks = [];
       const resetCallbacks = [];
       const presets = {};
       let activeTween = null;
+
+      function applySliceTargets() {
+        const onlyShells = hasShellParts && sliceShellsOnly;
+        for (const p of parts) {
+          const shouldClip = !onlyShells || p.shell;
+          for (const m of p.meshes) {
+            const mats = Array.isArray(m.material) ? m.material : [m.material];
+            for (const mat of mats) {
+              if (!mat) continue;
+              mat.clippingPlanes = shouldClip ? clipPlanes : [];
+              mat.clipShadows = shouldClip;
+            }
+          }
+        }
+      }
 
       function applySlicePlane() {
         if (sliceAxis === 'off') {
@@ -1102,6 +1578,7 @@
       }
 
       function tweenCamera(pos, target, durationMs = 520) {
+        userMovedCamera = false;
         activeTween = {
           startPos: camera.position.clone(),
           endPos: pos.clone(),
@@ -1112,19 +1589,23 @@
         };
       }
 
-      controls.addEventListener('start', () => { activeTween = null; });
+      controls.addEventListener('start', () => {
+        activeTween = null;
+        userMovedCamera = true;
+      });
 
       function setCameraPreset(name) {
         const p = presets[name];
         if (!p) return;
-        tweenCamera(p.pos, p.target);
+        const pullScale = 1 + lastAppliedPullback;
+        const offset = p.pos.clone().sub(p.target).multiplyScalar(pullScale);
+        tweenCamera(p.target.clone().add(offset), p.target);
         document.querySelectorAll('#camera-hud .cam-btn').forEach(b => {
           b.classList.toggle('active', b.dataset.view === name);
         });
       }
 
       function setSunPosition(hour) {
-        // Maps 6..20h into realistic solar elevation & azimuth for architectural studies
         const h = Math.max(5.5, Math.min(20.5, Number(hour) || 11));
         const frac = (h - 6) / 14;
         const elev = Math.max(0.08, Math.sin(frac * Math.PI) * 1.15);
@@ -1140,10 +1621,23 @@
         keyLight.intensity = 1.1 + Math.sin(frac * Math.PI) * 1.8;
       }
 
-      function registerPart({ id, name, category = 'Assembly', role = '', specs = {}, group, explodeVec, labelAnchor }) {
+      function registerPart({
+        id,
+        name,
+        category = 'Assembly',
+        role = '',
+        specs = {},
+        group,
+        explodeVec,
+        stage = 0,
+        shell = false,
+        labelAnchor,
+      }) {
         if (!group) return;
         const idx = parts.length + 1;
         const safeId = id || `part-${idx}`;
+        const stg = Math.max(0, Math.floor(Number(stage) || 0));
+        if (stg > maxStage) maxStage = stg;
         const part = {
           id: safeId,
           index: idx,
@@ -1154,15 +1648,66 @@
           group,
           basePos: group.position.clone(),
           explodeVec: explodeVec ? explodeVec.clone() : new THREE.Vector3(0, 0, 0),
+          stage: stg,
+          shell: Boolean(shell),
           labelAnchor: labelAnchor ? labelAnchor.clone() : null,
           visible: true,
           meshes: [],
           pinEl: null,
           rowEl: null,
+          leaderEl: null,
+          dotEl: null,
         };
         parts.push(part);
         partById.set(safeId, part);
         return part;
+      }
+
+      // Clean opacity/X-Ray APIs (works safely even when materials were cloned across shared parts)
+      function applyPartOpacity(part, opacity) {
+        const clamped = Math.max(0, Math.min(1, Number(opacity)));
+        for (const m of part.meshes) {
+          const mats = Array.isArray(m.material) ? m.material : [m.material];
+          mats.forEach((mat, idx) => {
+            if (!mat || !('opacity' in mat)) return;
+            const orig = m.userData._origMatState && m.userData._origMatState[idx];
+            if (clamped >= 0.995 && orig) {
+              mat.opacity = orig.opacity;
+              mat.transparent = orig.transparent;
+              mat.depthWrite = orig.depthWrite;
+            } else {
+              const targetOp = orig ? Math.min(orig.opacity, clamped) : clamped;
+              mat.opacity = targetOp;
+              mat.transparent = targetOp < 0.995;
+              mat.depthWrite = targetOp > 0.72;
+            }
+            mat.needsUpdate = true;
+          });
+          m.castShadow = clamped > 0.65;
+        }
+      }
+
+      function setPartOpacity(partId, opacity) {
+        const p = partById.get(partId);
+        if (!p) return;
+        applyPartOpacity(p, opacity);
+      }
+
+      function setShellXray(stateOrOpacity) {
+        const targets = hasShellParts ? parts.filter(p => p.shell) : parts;
+        if (typeof stateOrOpacity === 'boolean') {
+          xrayOn = stateOrOpacity;
+          const op = xrayOn ? (hasShellParts ? 0.16 : 0.28) : 1.0;
+          for (const p of targets) applyPartOpacity(p, op);
+          const btn = document.getElementById('btn-xray');
+          if (btn) btn.classList.toggle('active', xrayOn);
+        } else {
+          const op = Math.max(0, Math.min(1, Number(stateOrOpacity)));
+          xrayOn = op < 0.95;
+          for (const p of targets) applyPartOpacity(p, op);
+          const btn = document.getElementById('btn-xray');
+          if (btn) btn.classList.toggle('active', xrayOn);
+        }
       }
 
       function updateHighlightVisuals() {
@@ -1170,7 +1715,7 @@
           const isSel = p.id === selectedPartId;
           const isHov = p.id === hoveredPartId;
           for (const m of p.meshes) {
-            const mat = m.material;
+            const mat = Array.isArray(m.material) ? m.material[0] : m.material;
             const orig = m.userData._origEmissive;
             if (!mat || !mat.emissive || !orig) continue;
             const origInt = m.userData._origEmissiveInt || 0;
@@ -1186,7 +1731,11 @@
             }
           }
           if (p.rowEl) p.rowEl.classList.toggle('selected', isSel);
-          if (p.pinEl) p.pinEl.classList.toggle('selected', isSel);
+          if (p.pinEl) {
+            p.pinEl.classList.toggle('selected', isSel);
+            p.pinEl.classList.toggle('dimmed', Boolean(selectedPartId && !isSel));
+          }
+          if (p.leaderEl) p.leaderEl.classList.toggle('selected', isSel);
         }
       }
 
@@ -1255,6 +1804,15 @@
         updateHighlightVisuals();
       }
 
+      // Staged explode curve (50% overlap per stage; identical to linear when maxStage === 0)
+      function stageProgress(t, stageIdx) {
+        if (maxStage <= 0) return t;
+        const span = 1 / (1 + maxStage * 0.5);
+        const start = stageIdx * span * 0.5;
+        const u = Math.max(0, Math.min(1, (t - start) / span));
+        return u * u * (3 - 2 * u);
+      }
+
       function finalize() {
         // 0. Auto-attach any registered part whose root ancestor was never added to assembly/scene
         for (const p of parts) {
@@ -1279,27 +1837,75 @@
           }
         }
 
-        // 2. Wire clipping planes, shadows, and inspect metadata onto every renderable object in assembly
+        // 2. Index meshes per registered part FIRST so we know which materials are actually shared across parts!
+        const matOwnerCount = new Map();
+        for (const p of parts) {
+          p.group.updateMatrixWorld(true);
+          p.basePos.copy(p.group.position);
+          const seenMatsInPart = new Set();
+          p.group.traverse(obj => {
+            if (obj.isMesh) {
+              p.meshes.push(obj);
+              meshToPart.set(obj, p);
+              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              for (const m of mats) {
+                if (m && !seenMatsInPart.has(m)) {
+                  seenMatsInPart.add(m);
+                  matOwnerCount.set(m, (matOwnerCount.get(m) || 0) + 1);
+                }
+              }
+            }
+          });
+        }
+
+        hasShellParts = parts.some(p => p.shell);
+        sliceShellsOnly = hasShellParts;
+        const scopeBtn = document.getElementById('btn-slice-scope');
+        if (scopeBtn) {
+          scopeBtn.style.display = hasShellParts ? 'inline-block' : 'none';
+          scopeBtn.classList.toggle('active', sliceShellsOnly);
+          scopeBtn.textContent = sliceShellsOnly ? 'Shells' : 'All';
+        }
+        const xrayBtn = document.getElementById('btn-xray');
+        if (xrayBtn && hasShellParts) {
+          xrayBtn.querySelector('span').textContent = 'X-Ray Shell';
+        }
+
+        // 3. Wire clipping planes, shadows & metadata — ONLY clone materials shared across >1 part!
+        // Single-part materials stay intact in place so author references (e.g. matHousing.opacity = ...) remain 100% live!
+        const partClonedCache = new Map(); // `${partId}::${mat.uuid}` -> clonedMat
         assembly.traverse(obj => {
           if (obj.isLine || obj.isPoints) {
             if (obj.material) {
-              const cloned = obj.material.clone();
-              cloned.clippingPlanes = clipPlanes;
-              obj.material = cloned;
+              obj.material.clippingPlanes = clipPlanes;
             }
             return;
           }
           if (!obj.isMesh) return;
+          const ownerPart = meshToPart.get(obj);
+          const ownerKey = ownerPart ? ownerPart.id : '__unregistered__';
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
           const nextMats = mats.map(m => {
             if (!m) return m;
-            // Clone shared materials per part so selection highlighting doesn't bleed across parts
-            const cloned = m.clone();
-            cloned.clippingPlanes = clipPlanes;
-            cloned.clipShadows = true;
-            return cloned;
+            let targetMat = m;
+            if ((matOwnerCount.get(m) || 0) > 1) {
+              const cacheKey = `${ownerKey}::${m.uuid}`;
+              if (!partClonedCache.has(cacheKey)) {
+                partClonedCache.set(cacheKey, m.clone());
+              }
+              targetMat = partClonedCache.get(cacheKey);
+            }
+            const shouldClip = !hasShellParts || !sliceShellsOnly || (ownerPart && ownerPart.shell);
+            targetMat.clippingPlanes = shouldClip ? clipPlanes : [];
+            targetMat.clipShadows = shouldClip;
+            return targetMat;
           });
           obj.material = Array.isArray(obj.material) ? nextMats : nextMats[0];
+          obj.userData._origMatState = nextMats.map(m => m ? ({
+            opacity: 'opacity' in m ? m.opacity : 1,
+            transparent: Boolean(m.transparent),
+            depthWrite: 'depthWrite' in m ? m.depthWrite : true,
+          }) : null);
           const primaryMat = nextMats[0];
           if (primaryMat && primaryMat.emissive) {
             obj.userData._origEmissive = primaryMat.emissive.clone();
@@ -1311,16 +1917,8 @@
           obj.receiveShadow = true;
         });
 
-        // Index meshes per registered part & compute fallback label anchors
+        // Compute fallback label anchors for registered parts
         for (const p of parts) {
-          p.group.updateMatrixWorld(true);
-          p.basePos.copy(p.group.position);
-          p.group.traverse(obj => {
-            if (obj.isMesh) {
-              p.meshes.push(obj);
-              meshToPart.set(obj, p);
-            }
-          });
           if (!p.labelAnchor) {
             const pb = new THREE.Box3().setFromObject(p.group);
             if (!pb.isEmpty()) {
@@ -1332,7 +1930,7 @@
           }
         }
 
-        // 3. Measure finalized bounds & calibrate camera, shadow frustum, and stage floor
+        // 4. Measure finalized bounds & calibrate camera, shadow frustum, and stage floor
         assembly.updateMatrixWorld(true);
         modelBounds = new THREE.Box3().setFromObject(assembly);
         if (modelBounds.isEmpty()) {
@@ -1342,10 +1940,9 @@
         const sphere = modelBounds.getBoundingSphere(new THREE.Sphere());
         modelRadius = Math.max(0.8, sphere.radius);
 
-        // Shadow frustum tightly fits assembly & targets model center
         keyLight.target.position.copy(modelCenter);
         scene.add(keyLight.target);
-        const sd = modelRadius * 2.4;
+        const sd = modelRadius * 2.3;
         keyLight.shadow.camera.left = -sd;
         keyLight.shadow.camera.right = sd;
         keyLight.shadow.camera.top = sd;
@@ -1354,7 +1951,6 @@
         keyLight.shadow.camera.far = sd * 8;
         keyLight.shadow.camera.updateProjectionMatrix();
 
-        // Calibrated stage grid & shadow-receiving plinth
         const floorY = config.groundModel !== false ? -0.005 : modelBounds.min.y - modelRadius * 0.25;
         const gridSize = Math.ceil(modelRadius * 5.2);
         gridHelper = new THREE.GridHelper(gridSize, 24, theme.gridA, theme.gridB);
@@ -1374,26 +1970,28 @@
           stageGroup.add(floorMesh);
         }
 
-        // Camera presets calculated from bounding sphere
-        const fovRad = THREE.MathUtils.degToRad(camera.fov);
-        const fitDist = (modelRadius / Math.sin(fovRad / 2)) * 1.18;
+        const fovRad = THREE.MathUtils.degToRad(baseFov);
+        fitDistBase = (modelRadius / Math.sin(fovRad / 2)) * 1.18;
         const hDir = new THREE.Vector3(...(config.heroDirection || [1.15, 0.72, 1.25])).normalize();
-        presets.iso = { pos: modelCenter.clone().addScaledVector(hDir, fitDist), target: modelCenter.clone() };
-        presets.front = { pos: modelCenter.clone().add(new THREE.Vector3(0, modelRadius * 0.12, fitDist)), target: modelCenter.clone() };
-        presets.side = { pos: modelCenter.clone().add(new THREE.Vector3(fitDist, modelRadius * 0.12, 0)), target: modelCenter.clone() };
-        presets.top = { pos: modelCenter.clone().add(new THREE.Vector3(0.01, fitDist * 1.08, 0.01)), target: modelCenter.clone() };
+        presets.iso = { pos: modelCenter.clone().addScaledVector(hDir, fitDistBase), target: modelCenter.clone() };
+        presets.front = { pos: modelCenter.clone().add(new THREE.Vector3(0, modelRadius * 0.12, fitDistBase)), target: modelCenter.clone() };
+        presets.side = { pos: modelCenter.clone().add(new THREE.Vector3(fitDistBase, modelRadius * 0.12, 0)), target: modelCenter.clone() };
+        presets.top = { pos: modelCenter.clone().add(new THREE.Vector3(0.01, fitDistBase * 1.08, 0.01)), target: modelCenter.clone() };
 
         camera.position.copy(presets.iso.pos);
         controls.target.copy(presets.iso.target);
         controls.minDistance = modelRadius * 0.55;
-        controls.maxDistance = modelRadius * 6.5;
+        controls.maxDistance = modelRadius * 7.5;
         controls.update();
 
-        // 4. Populate sidebar parts list & projected 3D callout pins
+        // 5. Populate sidebar parts list & 2-column SVG leader-line callouts
         const listEl = document.getElementById('parts-list');
         const calloutEl = document.getElementById('callout-layer');
+        const svgEl = document.getElementById('callout-svg');
+        const SVG_NS = 'http://www.w3.org/2000/svg';
         listEl.innerHTML = '';
-        calloutEl.innerHTML = '';
+        svgEl.innerHTML = '';
+        calloutEl.querySelectorAll('.callout-pin').forEach(el => el.remove());
         document.getElementById('part-count').textContent = String(parts.length);
 
         for (const p of parts) {
@@ -1412,6 +2010,17 @@
           listEl.appendChild(row);
           p.rowEl = row;
 
+          const leader = document.createElementNS(SVG_NS, 'polyline');
+          leader.setAttribute('class', 'callout-leader');
+          svgEl.appendChild(leader);
+          p.leaderEl = leader;
+
+          const dot = document.createElementNS(SVG_NS, 'circle');
+          dot.setAttribute('class', 'callout-dot');
+          dot.setAttribute('r', '3.2');
+          svgEl.appendChild(dot);
+          p.dotEl = dot;
+
           const pin = document.createElement('button');
           pin.type = 'button';
           pin.className = 'callout-pin';
@@ -1425,12 +2034,12 @@
           p.pinEl = pin;
         }
 
-        // Hide domain section if unused
         const domainEl = document.getElementById('domain-controls');
         if (!domainEl.children.length) {
           document.getElementById('domain-controls-section').style.display = 'none';
         }
 
+        resizeStage();
         applySlicePlane();
       }
 
@@ -1438,6 +2047,13 @@
       document.getElementById('ctrl-explode').addEventListener('input', (e) => {
         explodeTarget = Number(e.target.value) / 100;
         document.getElementById('val-explode').textContent = `${e.target.value}%`;
+      });
+
+      document.getElementById('btn-slice-scope').addEventListener('click', (e) => {
+        sliceShellsOnly = !sliceShellsOnly;
+        e.currentTarget.classList.toggle('active', sliceShellsOnly);
+        e.currentTarget.textContent = sliceShellsOnly ? 'Shells' : 'All';
+        applySliceTargets();
       });
 
       document.querySelectorAll('#ctrl-slice-axis .seg-btn').forEach(btn => {
@@ -1462,6 +2078,10 @@
         showLabels = !showLabels;
         e.currentTarget.classList.toggle('active', showLabels);
         document.getElementById('callout-layer').style.display = showLabels ? 'block' : 'none';
+      });
+
+      document.getElementById('btn-xray').addEventListener('click', () => {
+        setShellXray(!xrayOn);
       });
 
       document.getElementById('btn-wireframe').addEventListener('click', (e) => {
@@ -1496,6 +2116,8 @@
       document.getElementById('btn-reset').addEventListener('click', () => {
         explodeTarget = 0;
         isolatedPartId = null;
+        lastAppliedPullback = 0;
+        userMovedCamera = false;
         document.getElementById('ctrl-explode').value = '0';
         document.getElementById('val-explode').textContent = '0%';
         sliceAxis = 'off';
@@ -1503,7 +2125,14 @@
         document.getElementById('ctrl-slice').value = '50';
         document.getElementById('ctrl-slice').disabled = true;
         document.querySelectorAll('#ctrl-slice-axis .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.axis === 'off'));
+        if (hasShellParts) {
+          sliceShellsOnly = true;
+          const scopeBtn = document.getElementById('btn-slice-scope');
+          if (scopeBtn) { scopeBtn.classList.add('active'); scopeBtn.textContent = 'Shells'; }
+          applySliceTargets();
+        }
         applySlicePlane();
+        if (xrayOn) setShellXray(false);
         for (const p of parts) {
           p.visible = true;
           p.group.visible = true;
@@ -1537,9 +2166,11 @@
         const hits = raycaster.intersectObjects(assembly.children, true);
         for (const h of hits) {
           if (!h.object.visible) continue;
-          if (sliceAxis !== 'off' && clipPlane.distanceToPoint(h.point) < -0.001) continue;
           const part = meshToPart.get(h.object);
-          if (part && part.visible) return part;
+          if (!part || !part.visible) continue;
+          const clipped = sliceAxis !== 'off' && (!hasShellParts || !sliceShellsOnly || part.shell);
+          if (clipped && clipPlane.distanceToPoint(h.point) < -0.001) continue;
+          return part;
         }
         return null;
       }
@@ -1568,11 +2199,18 @@
         }
       });
 
-      // Responsive ResizeObserver on stage
+      // Responsive ResizeObserver with vertical FOV widening on narrow viewports
       function resizeStage() {
         const w = Math.max(100, stageEl.clientWidth);
         const h = Math.max(100, stageEl.clientHeight);
-        camera.aspect = w / h;
+        const aspect = w / h;
+        camera.aspect = aspect;
+        if (aspect < 1.0) {
+          const halfH = Math.tan(THREE.MathUtils.degToRad(baseFov * 0.5)) / Math.max(0.58, aspect);
+          camera.fov = Math.min(62, THREE.MathUtils.radToDeg(2 * Math.atan(halfH)));
+        } else {
+          camera.fov = baseFov;
+        }
         camera.updateProjectionMatrix();
         renderer.setSize(w, h);
       }
@@ -1587,16 +2225,115 @@
       document.getElementById('btn-rotate').classList.toggle('active', controls.autoRotate);
       document.getElementById('btn-grid').classList.toggle('active', showGrid);
 
+      // 2-Column Anti-Collision SVG Leader-Line Layout
+      const projVec = new THREE.Vector3();
+      const camDirTmp = new THREE.Vector3();
+
+      function layoutCallouts() {
+        if (!showLabels || !parts.length) return;
+        const w = stageEl.clientWidth;
+        const h = stageEl.clientHeight;
+        const topMargin = 58;
+        const bottomMargin = 48;
+        const leftX = 14;
+        const rightX = w - 14;
+        const minGap = 28;
+        const leftItems = [];
+        const rightItems = [];
+
+        for (const p of parts) {
+          if (!p.pinEl || !p.leaderEl || !p.dotEl) continue;
+          if (!p.group.visible) {
+            p.pinEl.style.opacity = '0';
+            p.pinEl.style.pointerEvents = 'none';
+            p.leaderEl.style.opacity = '0';
+            p.dotEl.style.opacity = '0';
+            continue;
+          }
+          projVec.copy(p.labelAnchor);
+          p.group.localToWorld(projVec);
+          projVec.project(camera);
+          const inFront = projVec.z >= -1 && projVec.z <= 1;
+          const ax = (projVec.x * 0.5 + 0.5) * w;
+          const ay = (-projVec.y * 0.5 + 0.5) * h;
+          const onScreen = inFront && ax > 16 && ax < w - 16 && ay > 16 && ay < h - 16;
+          if (!onScreen) {
+            p.pinEl.style.opacity = '0';
+            p.pinEl.style.pointerEvents = 'none';
+            p.leaderEl.style.opacity = '0';
+            p.dotEl.style.opacity = '0';
+            continue;
+          }
+          const item = { p, ax, ay, ly: Math.max(topMargin, Math.min(h - bottomMargin, ay)) };
+          if (ax < w * 0.5) leftItems.push(item);
+          else rightItems.push(item);
+        }
+
+        function resolveColumn(items) {
+          items.sort((a, b) => a.ay - b.ay);
+          for (let i = 1; i < items.length; i++) {
+            if (items[i].ly - items[i - 1].ly < minGap) {
+              items[i].ly = items[i - 1].ly + minGap;
+            }
+          }
+          const maxY = h - bottomMargin;
+          if (items.length && items[items.length - 1].ly > maxY) {
+            items[items.length - 1].ly = maxY;
+            for (let i = items.length - 2; i >= 0; i--) {
+              if (items[i + 1].ly - items[i].ly < minGap) {
+                items[i].ly = Math.max(topMargin, items[i + 1].ly - minGap);
+              }
+            }
+          }
+        }
+
+        resolveColumn(leftItems);
+        resolveColumn(rightItems);
+
+        for (const it of leftItems) {
+          const { p, ax, ay, ly } = it;
+          const pinW = Math.min(158, p.pinEl.offsetWidth || 100);
+          const edgeX = leftX + pinW + 4;
+          const elbowX = Math.max(edgeX + 10, Math.min(ax - 10, edgeX + 24));
+          p.pinEl.classList.remove('right-col');
+          p.pinEl.style.left = `${leftX}px`;
+          p.pinEl.style.top = `${ly.toFixed(1)}px`;
+          p.pinEl.style.opacity = '';
+          p.pinEl.style.pointerEvents = 'auto';
+          p.leaderEl.setAttribute('points', `${edgeX.toFixed(1)},${ly.toFixed(1)} ${elbowX.toFixed(1)},${ly.toFixed(1)} ${ax.toFixed(1)},${ay.toFixed(1)}`);
+          p.leaderEl.style.opacity = (selectedPartId && selectedPartId !== p.id) ? '0.28' : '0.88';
+          p.dotEl.setAttribute('cx', ax.toFixed(1));
+          p.dotEl.setAttribute('cy', ay.toFixed(1));
+          p.dotEl.style.opacity = (selectedPartId && selectedPartId !== p.id) ? '0.35' : '1';
+        }
+
+        for (const it of rightItems) {
+          const { p, ax, ay, ly } = it;
+          const pinW = Math.min(158, p.pinEl.offsetWidth || 100);
+          const edgeX = rightX - pinW - 4;
+          const elbowX = Math.min(edgeX - 10, Math.max(ax + 10, edgeX - 24));
+          p.pinEl.classList.add('right-col');
+          p.pinEl.style.left = `${rightX}px`;
+          p.pinEl.style.top = `${ly.toFixed(1)}px`;
+          p.pinEl.style.opacity = '';
+          p.pinEl.style.pointerEvents = 'auto';
+          p.leaderEl.setAttribute('points', `${edgeX.toFixed(1)},${ly.toFixed(1)} ${elbowX.toFixed(1)},${ly.toFixed(1)} ${ax.toFixed(1)},${ay.toFixed(1)}`);
+          p.leaderEl.style.opacity = (selectedPartId && selectedPartId !== p.id) ? '0.28' : '0.88';
+          p.dotEl.setAttribute('cx', ax.toFixed(1));
+          p.dotEl.setAttribute('cy', ay.toFixed(1));
+          p.dotEl.style.opacity = (selectedPartId && selectedPartId !== p.id) ? '0.35' : '1';
+        }
+      }
+
       // Animation & Projection Loop
       const clock = new THREE.Clock();
-      const projVec = new THREE.Vector3();
+      let firstFrameDone = false;
 
       function tick() {
         requestAnimationFrame(tick);
         const dt = Math.min(clock.getDelta(), 0.05);
         const elapsed = clock.elapsedTime;
 
-        // Smooth camera tween
         if (activeTween) {
           const u = Math.min(1, (performance.now() - activeTween.t0) / activeTween.duration);
           const ease = 1 - Math.pow(1 - u, 3);
@@ -1605,53 +2342,48 @@
           if (u >= 1) activeTween = null;
         }
 
-        // Smooth explode interpolation
+        // Smooth staged explode interpolation + gentle auto-distance pullback
         if (Math.abs(explodeCurrent - explodeTarget) > 0.0005) {
           explodeCurrent += (explodeTarget - explodeCurrent) * Math.min(1, dt * 10);
           for (const p of parts) {
-            p.group.position.copy(p.basePos).addScaledVector(p.explodeVec, explodeCurrent);
+            const k = stageProgress(explodeCurrent, p.stage);
+            p.group.position.copy(p.basePos).addScaledVector(p.explodeVec, k);
           }
+          const nextPull = explodeCurrent * 0.28;
+          if (!userMovedCamera && !activeTween) {
+            const ratio = (1 + nextPull) / (1 + lastAppliedPullback);
+            camDirTmp.copy(camera.position).sub(controls.target).multiplyScalar(ratio);
+            camera.position.copy(controls.target).add(camDirTmp);
+          }
+          lastAppliedPullback = nextPull;
         }
 
-        // Domain custom animation callbacks
+        // Domain custom animation callbacks (isolated so a bad callback doesn't blank the frame)
         for (const fn of updateCallbacks) {
-          fn(dt, elapsed);
+          try {
+            fn(dt, elapsed);
+          } catch (err) {
+            window.__showStudioError(err);
+            return;
+          }
         }
 
         controls.update();
         renderer.render(scene, camera);
+        layoutCallouts();
 
-        // Project 3D callout pins
-        if (showLabels && parts.length) {
-          const w = stageEl.clientWidth;
-          const h = stageEl.clientHeight;
-          for (const p of parts) {
-            if (!p.pinEl) continue;
-            if (!p.group.visible) {
-              p.pinEl.style.opacity = '0';
-              p.pinEl.style.pointerEvents = 'none';
-              continue;
-            }
-            projVec.copy(p.labelAnchor);
-            p.group.localToWorld(projVec);
-            projVec.project(camera);
-            const inFront = projVec.z >= -1 && projVec.z <= 1;
-            const x = (projVec.x * 0.5 + 0.5) * w;
-            const y = (-projVec.y * 0.5 + 0.5) * h;
-            const onScreen = inFront && x > 18 && x < w - 18 && y > 18 && y < h - 18;
-            p.pinEl.style.opacity = onScreen ? '1' : '0';
-            p.pinEl.style.pointerEvents = onScreen ? 'auto' : 'none';
-            if (onScreen) {
-              p.pinEl.style.left = `${x.toFixed(1)}px`;
-              p.pinEl.style.top = `${y.toFixed(1)}px`;
-            }
-          }
+        if (!firstFrameDone) {
+          firstFrameDone = true;
+          const loader = document.getElementById('studio-loader');
+          if (loader) loader.classList.add('hidden');
         }
       }
 
       return {
         THREE,
         RoundedBoxGeometry,
+        geo: STUDIO_GEO,
+        rng: makeRng,
         scene,
         camera,
         renderer,
@@ -1672,6 +2404,8 @@
         disposeGroup,
         registerPart,
         selectPart,
+        setPartOpacity,
+        setShellXray,
         setCameraPreset,
         setSunPosition,
         onUpdate(fn) { updateCallbacks.push(fn); },
@@ -1706,10 +2440,14 @@
     }
     /* __END_BUILD_SCENE__ */
 
-    const studio = createStudio(STUDIO_CONFIG);
-    buildScene(studio);
-    studio.finalize();
-    studio.start();
+    try {
+      const studio = createStudio(STUDIO_CONFIG);
+      buildScene(studio);
+      studio.finalize();
+      studio.start();
+    } catch (err) {
+      window.__showStudioError(err);
+    }
   </script>
 </body>
 </html>
